@@ -7,6 +7,7 @@ import { CATEGORIAS, CATS_ROTACAO, PUBLICOS, aulaPorId, AULAS } from './data/aul
 import { classificar, aprender, descreverResultado } from './classificador.js';
 import { hoje, formatar, formatarCurto, diffDias, somarDias, diaSemana, DIAS_SEMANA, DIAS_SEMANA_LONGO, MESES, feriadosDoAno, paraData } from './datas.js';
 import * as timer from './timer.js';
+import * as atualizacao from './atualizacao.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -35,6 +36,40 @@ app.innerHTML = `
 const elTopo = $('#topo');
 const elConteudo = $('#conteudo');
 const elAbas = $('#abas');
+
+// ======================= VERSÃO NOVA DO APK =======================
+
+function mostrarAvisoVersao(v) {
+  let el = $('#aviso-versao');
+  if (!v?.nova || atualizacao.adiada() >= v.remota) {
+    el?.classList.remove('show');
+    return;
+  }
+  if (!el) {
+    el = document.createElement('aside');
+    el.id = 'aviso-versao';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<span class="selo selo-m" style="--cc:var(--verm)" aria-hidden="true"><b>새</b></span>
+    <div class="av-texto"><b>Versão nova do app (1.${v.remota})</b><small>${v.novidade ? esc(v.novidade) : 'Baixe e instale por cima. Seus dados continuam.'}</small></div>
+    <div class="av-botoes">
+      <a class="btn btn-acento" href="${atualizacao.LINK_APK}" data-baixar-versao="${v.remota}">${icon('baixar')}<span>Baixar</span></a>
+      <button class="btn btn-link" data-act="versao-depois" data-build="${v.remota}">Depois</button>
+    </div>`;
+  requestAnimationFrame(() => el.classList.add('show'));
+}
+
+let versaoApp = 0;
+if (atualizacao.noApk()) atualizacao.versaoLocal().then((n) => (versaoApp = n));
+
+async function procurarVersao() {
+  try {
+    mostrarAvisoVersao(await atualizacao.verificar());
+  } catch (err) {
+    console.warn('versão', err);
+  }
+}
 
 // ======================= ROTEADOR =======================
 
@@ -923,6 +958,10 @@ function paginaSobre() {
   ];
   const html = `<section class="hero hero-mini"><div class="hero-deco">${TAEGUK}</div><p class="hero-sauda">Cronograma TKD</p><p class="hero-linha">Planejamento de aulas de Taekwondo por escola e turma, até os exames de faixa.</p></section>
     <div class="card"><p>Currículo: PDF do Mestre Carlos Pohlmann (5º Dan) / Mestre Teilor Lucas. Faixas na ordem da CBTKD.</p><p class="leve">Funciona sem internet. Nada sai do teu celular.</p></div>
+    ${atualizacao.noApk()
+      ? `<section class="card versao-card"><h3>Versão do app</h3><p>Este é o app para Android${versaoApp ? `, versão 1.${versaoApp}` : ''}. Quando sair uma versão nova, aparece um aviso embaixo da tela.</p>
+        <button class="btn btn-g" data-act="procurar-versao">${icon('baixar')}<span>Procurar atualização</span></button></section>`
+      : '<section class="card versao-card"><h3>Versão do app</h3><p class="leve">Esta é a versão do site: ela se atualiza sozinha quando abre com internet.</p></section>'}
     <section class="card"><h3>Pesquisa usada nas aulas prontas</h3><ul class="fontes">${fontes.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></section>`;
   return { titulo: 'Sobre', voltar: true, aba: 'mais', html };
 }
@@ -1115,6 +1154,28 @@ const ACOES = {
   voltar: () => (pilha.length > 1 ? history.back() : (location.hash = '#/')),
   ir: (el) => (location.hash = el.dataset.h),
   'fechar-modal': () => fecharModal(),
+  'versao-depois': (el) => {
+    atualizacao.adiar(Number(el.dataset.build));
+    $('#aviso-versao')?.classList.remove('show');
+    toast('Tudo bem. O aviso volta quando sair a próxima versão; em Mais → Sobre dá para baixar quando quiser.');
+  },
+  'procurar-versao': async (el) => {
+    el.disabled = true;
+    el.classList.add('carregando');
+    try {
+      const v = await atualizacao.verificar({ forcar: true });
+      if (!v) toast('Não consegui saber a versão deste app.');
+      else if (v.nova) {
+        atualizacao.adiar(0);
+        mostrarAvisoVersao(v);
+      } else toast('Você já está com a versão mais nova (1.' + v.local + ').');
+    } catch {
+      toast('Sem internet agora. Tente de novo mais tarde.');
+    } finally {
+      el.disabled = false;
+      el.classList.remove('carregando');
+    }
+  },
   instalar: async () => {
     if (!instalar) return;
     instalar.prompt();
@@ -1576,6 +1637,12 @@ store.aoMudar(() => render());
 pilha.push(rota());
 render();
 document.body.classList.add('pronto');
+
+// APK: procura versão nova ao abrir e ao voltar para o app (no máximo a cada 6 horas)
+if (atualizacao.noApk()) {
+  setTimeout(procurarVersao, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) procurarVersao(); });
+}
 
 // No computador de desenvolvimento (localhost) o service worker só liga com ?sw=1, para não guardar versão velha.
 // No APK (Capacitor) o endereço também é localhost, e lá ele não é necessário.

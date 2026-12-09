@@ -38,6 +38,8 @@ jobs:
         run: |
           rm -rf www && mkdir www
           cp -r index.html manifest.webmanifest sw.js css js icons www/
+          # número desta versão, para o app saber quando existe uma mais nova
+          echo "{\"build\": ${{ github.run_number }}}" > www/versao.json
 
       - name: Criar o projeto Android
         run: npx cap add android
@@ -74,6 +76,11 @@ jobs:
       - name: Publicar para download
         env:
           GH_TOKEN: ${{ github.token }}
+          NUMERO: ${{ github.run_number }}
         run: |
           gh release view apk >/dev/null 2>&1 || gh release create apk --title "Cronograma TKD para Android" --notes "Abra esta página no celular, toque em CronogramaTKD.apk e depois em Instalar. Cada atualização do app gera um arquivo novo aqui; instalar por cima mantém os dados."
           gh release upload apk CronogramaTKD.apk --clobber
+          # o app lê o título ("versão 1.N") e a linha "Novidade:" para avisar que tem versão nova
+          NOVIDADE="$(git log -1 --format=%s)"
+          printf '%s\n\nNovidade: %s\n' "Abra esta página no celular, toque em CronogramaTKD.apk e depois em Instalar. Instalar por cima mantém os dados." "$NOVIDADE" > notas.txt
+          gh release edit apk --title "Cronograma TKD para Android — versão 1.$NUMERO" --notes-file notas.txt

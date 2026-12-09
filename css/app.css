@@ -364,6 +364,27 @@ details[open] > summary .abre { transform: rotate(180deg); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast-selo { flex: none; width: 10px; height: 10px; background: var(--verm); transform: rotate(45deg); }
 
+/* ---------- aviso de versão nova (APK) ---------- */
+#aviso-versao {
+  position: fixed; left: .6rem; right: .6rem; bottom: calc(4.6rem + var(--safe-b)); z-index: 40;
+  max-width: 30rem; margin: 0 auto;
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .35rem .85rem;
+  padding: 1rem 1rem .55rem; background: var(--cartao);
+  box-shadow: 0 18px 40px -12px rgba(29, 27, 34, .55), 0 2px 0 rgba(29, 27, 34, .08);
+  opacity: 0; transform: translateY(24px) rotate(-.6deg); pointer-events: none;
+  transition: transform .6s var(--pulo), opacity .3s;
+}
+#aviso-versao::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--danch); background-size: 68px 5px; }
+#aviso-versao.show { opacity: 1; transform: none; pointer-events: auto; }
+#aviso-versao.show .selo { animation: carimbo .55s var(--mola) both .25s; }
+.av-texto { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.av-texto b { font-family: var(--serif); font-size: 1.02rem; }
+.av-texto small { font-size: .82rem; line-height: 1.35; color: var(--suave); }
+.av-botoes { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; margin-top: .35rem; }
+.av-botoes .btn-link { color: var(--suave); }
+.versao-card .btn { margin-top: .4rem; }
+.btn.carregando .ic { animation: pulso .8s ease-in-out infinite; }
+
 /* ---------- início ---------- */
 .hero {
   position: relative; overflow: hidden;
