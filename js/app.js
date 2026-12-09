@@ -729,7 +729,8 @@ function paginaCurriculo() {
   const html = `
     <section class="regra-exame">
       <div><span class="modo demo">técnica mostrada</span><b>Branca a laranja</b><small>10º ao 7º gub: o examinador pode mostrar a técnica.</small></div>
-      <div><span class="modo nomes">nomes decorados</span><b>Verde claro em diante</b><small>6º gub para cima: decorar os nomes. Exame de chutes, poom-se, quebramento e luta.</small></div>
+      <div><span class="modo nomes">nomes decorados</span><b>Verde claro em diante</b><small>6º gub para cima: decorar os nomes. Exame de chutes, poom-se, quebramento e luta, sem técnicas de mão.</small></div>
+      <p class="regra-rodape">Luta em todas as faixas, desde a branca. Quebramento a partir da laranja.</p>
     </section>
     <a class="card card-link linha-ic" href="#/dicionario">${icon('dicionario')}<span><b>Dicionário coreano</b><small>Termos, contagem, juramento</small></span>${icon('seta')}</a>
     <div class="lista-faixas stagger">${FAIXAS.map((f) => `<a class="faixa-linha" href="#/curriculo/${f.nivel}">
@@ -752,7 +753,7 @@ function paginaFaixa(nivel, dan) {
     </div>`;
   if (nivel === 10) html += `<nav class="segmentos"><a href="#/curriculo/10?dan=1" class="${dan < 2 ? 'on' : ''}">Rumo ao 2º Dan</a><a href="#/curriculo/10?dan=2" class="${dan >= 2 ? 'on' : ''}">Rumo ao 3º Dan</a></nav>`;
   html += `<div class="aviso-linha ${modoExame(nivel) === 'nomes' ? 'modo-nomes' : 'modo-demo'}">${icon(modoExame(nivel) === 'nomes' ? 'dicionario' : 'olho')}<span>${modoExame(nivel) === 'nomes'
-    ? '<b>Nomes decorados.</b> O examinador fala o nome e o aluno executa. Cobra chutes, poom-se, quebramento e luta, sem nomes de técnicas de mão.'
+    ? '<b>Nomes decorados.</b> O examinador fala o nome e o aluno executa. Cobra chutes, poom-se, quebramento e luta, sem técnicas de mão.'
     : '<b>Técnica mostrada.</b> No exame o examinador pode demonstrar a técnica e o aluno repete.'}</span></div>`;
   html += '<div class="stagger">';
   for (const [sec, dados] of Object.entries(c)) {

@@ -98,7 +98,7 @@ export const AULAS = [
       'Etapa 4 — chute completo do currículo, 5 de cada lado.',
     ],
     calma: CALMA_PADRAO,
-    dicas: ['Primeiro o equilíbrio na aterrissagem, depois a altura.', 'Bom para preparar o quebramento das faixas azuis e vermelhas.'],
+    dicas: ['Primeiro o equilíbrio na aterrissagem, depois a altura.', 'Bom para preparar o quebramento (cobrado a partir da laranja).'],
   },
   {
     id: 't-nomes', cat: 'tecnica', titulo: 'Fala o nome, executa (memorização)',
@@ -284,19 +284,6 @@ export const AULAS = [
     ],
     calma: CALMA_PADRAO,
     dicas: [],
-  },
-  {
-    id: 'l-passos', cat: 'luta', titulo: 'Luta de um e de três passos (Rambõm / Sebõm Kiõrugui)',
-    resumo: 'Sequências numeradas (1 a 25) para azul escuro e vermelhas.',
-    material: 'Nenhum', publico: [], niveis: ['avc', 'int'],
-    aquecimento: AQ_PADRAO,
-    principal: [
-      'Revisar as sequências já aprendidas, em ordem.',
-      'Aprender 2 ou 3 sequências novas, pelos dois lados.',
-      'Teste: o professor fala o número, a dupla executa.',
-    ],
-    calma: CALMA_PADRAO,
-    dicas: ['Do verde claro para cima, o número/nome da sequência precisa estar decorado.'],
   },
   // ---------------- CONDICIONAMENTO ----------------
   {
@@ -526,7 +513,7 @@ export const AULAS = [
       'Chamar por faixa, como no exame.',
       'Poom-se da faixa (e os anteriores, se a faixa pedir).',
       'Técnicas: branca a laranja → o professor mostra e o aluno repete; verde claro para cima → o professor só fala o NOME.',
-      'Chutes do currículo, luta e quebramento (de quem tem).',
+      'Chutes do currículo, luta (todas as faixas) e quebramento (laranja para cima).',
       'No fim, atualize o checklist de cada aluno no app (aba Alunos).',
     ],
     calma: CALMA_PADRAO,

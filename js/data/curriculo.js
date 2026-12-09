@@ -4,7 +4,9 @@
 // Regra de exame (informada pelo professor):
 //  - Branca até Laranja (10º–7º Gub): as técnicas podem ser MOSTRADAS pelo examinador.
 //  - Verde claro para cima (6º Gub+): o aluno precisa DECORAR os nomes das técnicas.
-//    E não há mais nomes de técnicas de mão no exame: só chutes, poom-se, quebramento e luta.
+//    E não há técnicas de mão no exame: só chutes, poom-se, quebramento e luta.
+//  - Luta em todas as faixas; quebramento a partir da laranja.
+//  O currículo mostra só o que é cobrado no exame.
 
 export const FAIXAS = [
   { nivel: 0, gub: '10º Gub', id: 'branca', nome: 'Branca', cor: '#ffffff', texto: '#222' },
@@ -37,7 +39,6 @@ export function grupoDoNivel(n) {
 }
 
 // Seções e a que categoria de aula cada uma pertence
-// exame:false = aparece no currículo como referência, mas não é cobrado por nome no exame
 export const SECOES = {
   poomse: { titulo: 'Poom-se', cat: 'poomsae', check: 'poomse' },
   kibon: { titulo: 'Kibon Dong Jak (movimentos básicos)', cat: 'tecnica', check: 'mao' },
@@ -63,7 +64,6 @@ export const CHECK_ITENS = {
 };
 
 const AVANCANDO = 'Avançando e recuando as técnicas (para o aluno ter noção de avançar, recuar e manter o mesmo tamanho de base).';
-const MAO_REF = 'Do verde claro para cima não são cobradas por nome no exame — aparecem dentro dos poom-ses.';
 
 export const CURRICULO = {
   0: {
@@ -102,14 +102,12 @@ export const CURRICULO = {
   },
   4: {
     poomse: { itens: ['T’eguk Sa Jang'], extra: ['T’eguk Il Jang a Sam Jang'], poomseIds: ['teguk4'], extraIds: ['teguk1', 'teguk2', 'teguk3'] },
-    son: { exame: false, nota: MAO_REF, itens: ['Ap Kubi Jebipoom Mõk Tchigui', 'Ap Tchagui + Ap Kubi Montong Barô Jirgui', 'Ap Tchagui + Ap Kubi Õlgul Ap Tchigui (Dung Jumõk)', 'Ap Sõgui Montong Makõ + Montong Barô Jirgui', 'Ap Kubi Montong Makõ + Montong Dubõn Jirgui', 'Tuit Kubi Sonnal Montong Makõ + Ap Kubi Pyon Son Kut Sêuo Tchirugui', 'Tuit Kubi Montong Bakat Makõ + Ap Tchagui + Tuit Kubi Montong An Maki'] },
     bal: { itens: ['Iõ Sokõ Ap Tchagui + Doliõ Tchagui', 'Iõ Sokõ Doliõ Tchagui + Mondoliõ Ruriõ Tchagui', 'Iõ Sokõ Nêrio Tchagui + Banderô Nêrio Tchagui', 'Iõ Sokõ Doliõ Tchagui + Banderô Doliõ Tchagui', 'Iõ Sokõ Narê Tchagui + Mondoliõ Iõp Tchagui', 'Iõ Sokõ Jajun Bal Nêrio Tchagui + Bacuõ Tuit Tchagui', 'Iõ Sokõ Ap Bal Bandal Tchagui + Bacuõ Mondoliõ Ruriõ Tchagui'] },
     kyorugi: { itens: ['Matchõ Kyõrugui: chutes e simulação contra 2 alvos com 2 pessoas em movimento (troca quando um colega dá kihap)', 'Jaiu Kiõrugui', 'Shirap Kiõrugui com protetores 1x1'] },
     kiokpa: { itens: ['Tuit Tchagui ou Mondoliõ Ruriõ Tchagui'] },
   },
   5: {
     poomse: { itens: ['T’eguk O Jang'], extra: ['T’eguk Il Jang a Sa Jang'], poomseIds: ['teguk5'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4'] },
-    son: { exame: false, nota: MAO_REF, itens: ['Ap Kubi Arê Makõ + Uen Sõgui Me Jumõk Nêrio Tchigui', 'Ap Kubi Montong Makõ + Montong An Maki', 'Tuit Kubi Ran Sonnal Iõp Makõ + Ap Kubi Palkub Doliõ Tchigui', 'Ap Kubi Arê Makõ + Montong An Maki', 'Iõp Tchagui + Ap Kubi Palkub Pyojõk Tchigui', 'Tuit Kõa Sõgui Õlgul Ap Tchigui (Dung Jumõk)'] },
     bal: { itens: ['Tuiõ Bacuõ Ap Tchagui', 'Tuiõ Bacuõ Doliõ Tchagui', 'Tuiõ Bacuõ Mirô Tchagui', 'Tuiõ Bacuõ Nêrio Tchagui', 'Tuiõ Ap Bal Iõp Tchagui', 'Tuiõ Ap Bal Ruriõ Tchagui', 'Tuiõ Tuit Tchagui', 'Tuiõ Mondoliõ Bakat Tchagui', 'Tuiõ Mondoliõ Ruriõ Tchagui'] },
     mit: { itens: ['2 alvos fixos (Montong e Õlgul): variações de chutes por 45 segundos'] },
     kyorugi: { itens: ['Matchõ Kyõrugui: sequência de no máximo 3 chutes, depois esquiva e contra-ataque', 'Jaiu Kiõrugui', 'Shirap Kiõrugui com protetores 1x1'] },
@@ -117,7 +115,6 @@ export const CURRICULO = {
   },
   6: {
     poomse: { nota: 'Jumbi novo: Narani Sõgui Arê Retchiõ Maki Jumbi.', itens: ['T’eguk Iuk Jang'], extra: ['T’eguk Il Jang a O Jang'], poomseIds: ['teguk6'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5'] },
-    son: { exame: false, nota: MAO_REF, itens: ['Ap Kubi Arê Makõ + Ap Tchagõ + Tuit Kubi Montong Bakat Maki', 'Ap Kubi Ran Sonnal Õlgul Pitrõ Maki', 'Ap Kubi Õlgul Bakat Makõ + Montong Barô Jirgui', 'Ap Kubi Batang Son Montong Makõ + Montong Barô Jirgui', 'Tuit Kubi Kumgang Montong Maki'] },
     bal: { itens: ['Dubal Dang Sang Ap Tchagui', 'Dubal Dang Sang Doliõ Tchagui', 'Dubal Dang Sang Iõp Tchagui', 'Dubal Dang Sang Nêrio Tchagui', 'Dubal Dang Sang Mondoliõ Iõp Tchagui', 'Dubal Dang Sang Mondoliõ Ruriõ Tchagui', 'Banderô Pyojõk An Tchagui', 'Iõ Sokõ Banderô Doliõ Tchagui + Mondoliõ Iõp Tchagui', 'Iõ Sokõ Narê Tchagui + Banderô Doliõ Tchagui + Mondoliõ Ruriõ Tchagui'] },
     mit: { itens: ['Apurô Orun Tassôt-Bom Bal Tchagui — 5 chutes contínuos com a perna direita (espaço limitado, para noção de distância)', 'Apurô Uen Tassôt-Bom Bal Tchagui — 5 chutes contínuos com a perna esquerda', 'Apurô Iol-Bom Bal Tchagui — 10 chutes contínuos livres com as 2 pernas'] },
     kyorugi: { itens: ['Jaiu Kiõrugui', 'Shirap Kiõrugui com protetores 1x2 (troca no comando do professor)'] },
@@ -125,22 +122,19 @@ export const CURRICULO = {
   },
   7: {
     poomse: { nota: 'Jumbi novo: Moa Sõgui Bo Jumõk Jumbi.', itens: ['T’eguk Tchill Jang'], extra: ['T’eguk Il Jang a Iuk Jang'], poomseIds: ['teguk7'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5', 'teguk6'] },
-    son: { exame: false, nota: MAO_REF, itens: ['Bõm Sõgui Batang Son Montong An Maki', 'Bõm Sõgui Montong Maki', 'Tuit Kubi Sonnal Arê Maki', 'Bõm Sõgui Batang Son Godrõ An Makõ + Godrõ Õlgul Ap Tchigui', 'Ap Kubi Dubõn Gaui Maki', 'Ap Kubi Montong Retchiõ Maki', 'Murup Ap Tchigui + Tuit Koa Sõgui Jetchyõ Jirgõ', 'Ap Kubi Otkorõ Arê Maki', 'Ap Sõgui Õlgul Bakat Tchigõ + Pyojõk An Tchagui + Jutchum Palkub Pyojõk Tchigui', 'Jutchum Sõgui Ran Sonnal Iõp Maki', 'Jutchum Sõgui Iõp Jirgui'] },
     bal: { itens: ['Kõdup Ap Tchagui', 'Kõdup Doliõ Tchagui', 'Kõdup Iõp Tchagui', 'Sokõ Ap Tchagui + Doliõ Tchagui', 'Sokõ Ruriõ Tchagui + Doliõ Tchagui', 'Sokõ Nêrio Tchagui + Iõp Tchagui', 'Sokõ Pitrô Tchagui + Bandal Tchagui', 'Kõdup Mondoliõ Ruriõ Tchagui', 'Mondoliõ Kõdup Iõp Tchagui', 'Mondoliõ Sokõ Ruriõ Tchagui + Doliõ Tchagui'] },
     mit: { itens: ['10 chutes contínuos em Micrõm-Bal com a perna no ar (Orun e Uen)', 'Chutes contínuos em 3 alvos fixos: Montong, Õlgul e Tuit'] },
-    kyorugi: { itens: ['Rambõm Kiõrugui (numeração Sambõ Derion 1 a 25, pelos lados direito e esquerdo)', 'Jaiu Kiõrugui', 'Shirap Kiõrugui com protetores 1x3 (troca no comando do professor)'] },
+    kyorugi: { itens: ['Jaiu Kiõrugui', 'Shirap Kiõrugui com protetores 1x3 (troca no comando do professor)'] },
     kiokpa: { itens: ['Kõdup Tchagui ou Sokõ Tchagui'] },
   },
   8: {
     poomse: { itens: ['T’eguk Pal Jang'], extra: ['T’eguk Il Jang a Tchill Jang'], poomseIds: ['teguk8'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5', 'teguk6', 'teguk7'] },
-    son: { exame: false, nota: 'Todas as técnicas de Son Ki Sull anteriores. ' + MAO_REF, itens: ['Tuit Kubi Godrõ Montong Makõ + Ap Kubi Montong Barô Jirgui', 'Ap Kubi Ue Santul Makõ + Dankiõ Tõk Tchigui', 'Bõm Sõgui Sonnal Montong Makõ + Ap Bal Ap Tchagui + Montong Barô Jirgõ', 'Bõm Sõgui Batang Son Montong Maki', 'Tuit Kubi Godrõ Arê Maki', 'Tuit Kubi Ran Sonnal Iõp Makõ + Ap Kubi Palkub Doliõ Tchigõ + Õlgul Ap Tchigõ + Montong Bandê Jirgui'] },
     bal: { nota: 'Tchagui de demonstração nas raquetes.', itens: ['Modum Bal Ap Tchagui', 'Modum Bal Doliõ Tchagui', 'Modum Bal Iõp Tchagui', 'Gaui Tchagui', 'Tuiõ Sebõm Ap Tchagui', 'Tuiõ Sebõm Ap Tchagui + Nêrio Tchagui', 'Tuiõ Sebõm Iõp Tchagui', 'Gong Jung Iõ Tchagui', 'Il Ja Tchagui', 'Il Ja Tchagui + Doliõ Tchagui'] },
-    kyorugi: { itens: ['Sebõm Kiõrugui 1 a 25', 'Shirap Kiõrugui com protetores 1x1 e 2x1'] },
+    kyorugi: { itens: ['Shirap Kiõrugui com protetores 1x1 e 2x1'] },
     kiokpa: { itens: ['Quebramentos: Jumõk (mão), Bal (pé), Tuiõ Nolpi ou Nolbi (salto em altura ou distância), Mondoliõ ou Hin (giratório ou força)'] },
   },
   9: {
     poomse: { nota: 'Candidato à faixa preta.', itens: ['T’eguk Il Jang a Pal Jang (todos)'], poomseIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5', 'teguk6', 'teguk7', 'teguk8'] },
-    son: { exame: false, nota: 'Todas as técnicas de Son Ki Sull de 10º a 2º Gub. ' + MAO_REF, itens: [] },
     bal: { nota: 'Todas as técnicas de Bal Ki Sull de 10º a 2º Gub.', itens: ['Revisão de todos os chutes de 10º a 2º Gub', 'Tchagui de demonstração nas raquetes'] },
     hosin: { itens: ['2 contra pegadas nos pulsos', '2 contra pegadas na roupa', '2 contra soco', '2 contra chute', '2 contra defesas no solo'] },
     mit: { itens: ['Chutes contínuos em 4 alvos fixos (2 Montong e 2 Õlgul) nas 4 direções'] },
@@ -150,7 +144,6 @@ export const CURRICULO = {
   // Faixa preta: programa para quem vai a 2º Dan (dan 1) e a 3º Dan (dan 2 ou mais)
   10: {
     poomse: { nota: 'Candidato a 2º Dan.', itens: ['Koryo', 'Kumgang'], extra: ['T’eguk Il Jang a Pal Jang'], poomseIds: ['koryo', 'kumgang'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5', 'teguk6', 'teguk7', 'teguk8'] },
-    son: { exame: false, nota: 'Técnicas de demonstração (aparecem em Koryo e Kumgang).', itens: ['Ap Kubi Arê Makõ Kaljebi', 'Ap Kubi Murup Kokki', 'Ap An Palmõk Montong Retchiõ Maki', 'Jutchum Sõgui Jumõk Pyojõk Jirgui', 'Ap Kubi Pyon Son Kut Arê Jetchyõ Tchirugui', 'Ap Sõgui Nulõ Maki', 'Jutchum Sõgui Palkub Iõp Tchigui', 'Ap Kubi Sonnal An Tchigõ Arê Maki', 'Ap Kubi Sonnal Bakat Tchigõ Arê Maki', 'Ap Kubi Batang Son Tõk Tchigui', 'Hak Dari Sõgui Kumgang Maki', 'Jutchum Sõgui Kundol Tchigui', 'Jutchum Sõgui Santul Maki', 'Jutchum Sõgui An Palmõk Montong Retchiõ Maki'] },
     bal: { nota: 'Todas as técnicas de Bal Ki Sull de 9º a 1º Gub + demonstração nas raquetes.', itens: ['Iõ Sokõ Kõdup Ap Tchagui + Sokõ Doliõ Tchagui + Iõp Tchagui + Ap Kubi Ran Sonnal Arê Makõ + Barô Agui Son Kaljebi', 'Iõ Sokõ Kõdup Iõp Tchagui + Sokõ An Tchagui + Bakat Tchagui + Ap Kubi Murup Kokki', 'Iõ Sokõ Kõdup Doliõ Tchagui + Banderô Sokõ Doliõ Tchagui + Iõp Tchagui + Jutchum Palkub Iõp Tchigui', 'Iõ Sokõ Mondoliõ Kõdup Iõp Tchagui + Sokõ Narê Tchagui + Iõp Tchagui + Ap Kubi Ran Sonnal Bakat Tchigõ Arê Maki', 'Sokõ An Tchagui + Iõp Tchagui + Kõdup Mondoliõ Ruriõ Tchagui + Ap Kubi Barô Agui Son Kaljebi', 'Sokõ Pitrõ Tchagui + Bandal Tchagui + Sokõ Banderô Nêrio Tchagui + Iõp Tchagui + Banderô Nêrio Tchagui + Iõp Tchagui + Jutchum Sõgui Kundol Tchigui', 'Hak Dari Sõgui Kumgang Maki + Sokõ Ruriõ Tchagui + Iõp Tchagui + Dubal Dang Sang Mondoliõ Iõp Tchagui', 'Mondoliõ Sokõ Ruriõ Tchagui + Doliõ Tchagui + Dubal Dang Sang Mondoliõ Ruriõ Tchagui + Ap Kubi Batang Son Tõk Tchigui'] },
     hosin: { itens: ['2 contra pegadas nos pulsos', '2 contra pegadas na roupa', '2 contra soco', '2 contra chute', '2 contra defesas no solo'] },
     mit: { itens: ['Chutes contínuos em Micrõm-Bal com a perna no ar'] },
@@ -160,7 +153,6 @@ export const CURRICULO = {
 // Programa para faixa preta indo a 3º Dan
 export const CURRICULO_3DAN = {
   poomse: { nota: 'Candidato a 3º Dan.', itens: ['Taebaek', 'Pyongwon'], extra: ['T’eguk Il Jang a Kumgang'], poomseIds: ['taebaek', 'pyongwon'], extraIds: ['teguk1', 'teguk2', 'teguk3', 'teguk4', 'teguk5', 'teguk6', 'teguk7', 'teguk8', 'koryo', 'kumgang'] },
-  son: { exame: false, nota: 'Técnicas de demonstração (aparecem em Taebaek e Pyongwon).', itens: ['Bõm Sõgui Sonnal Arê Retchiõ Maki', 'Anurõ Jetchyõturõ + Ap Kubi Montong Barô Jirgui', 'Tuit Kubi Kumgang Makõ + Dankiõ Tõk Jirgõ + Montong Iõp Jirgui', 'Ap Kubi Palkub Oliõ Tchigui', 'Jutchum Godrõ Õlgul Iõp Maki', 'Ap Sõgui Nulõ Maki', 'Jutchum Sõgui Palkub Iõp Tchigui', 'Jutchum Sõgui Dubõn Dung Jumõk Dankiõ Tõk Tchigui', 'Ap Kõa Sõgui Mogue Tchigui', 'Jutchum Sõgui Retchiõ Santul Maki'] },
   bal: { nota: 'Todas as técnicas de Bal Ki Sull de 9º a 1º Gub + demonstração nas raquetes.', itens: ['Iõ Sokõ Sebõm Ap Tchagui + Banderô Sokõ Doliõ Tchagui + Iõp Tchagui', 'Iõ Sokõ Sebõm Iõp Tchagui + Banderô Sokõ Ap Tchagui + Doliõ Tchagui', 'Iõ Sokõ Sebõm Doliõ Tchagui + Banderô Sokõ Doliõ Tchagui + Ruriõ Tchagui', 'Iõ Sokõ Mondoliõ Kõdup Iõp Tchagui + Sokõ An Tchagui + Bakat Tchagui + Iõp Tchagui', 'Sokõ Nêrio Tchagui + Iõp Tchagui + Ruriõ Tchagui + Sokõ Mondoliõ Ruriõ Tchagui + Doliõ Tchagui', 'Banderô Sokõ Nêrio Tchagui + Pitrõ Tchagui + Bandal Tchagui + Mondoliõ Sokõ Iõp Tchagui + Ruriõ Tchagui + Doliõ Tchagui', 'Dubal Dang Sang Kõdup Ap Tchagui', 'Dubal Dang Sang Mondoliõ Kõdup Iõp Tchagui', 'Dubal Dang Sang Sokõ Nêrio Tchagui + Iõp Tchagui + Dubal Dang Sang Mondoliõ Ruriõ Tchagui + Doliõ Tchagui'] },
   hosin: { itens: ['4 contra estrangulamento', '2 contra gravata', '2 contra bastão', '2 contra faca', '2 contra armas de fogo'] },
   mit: { itens: ['Chutes contínuos em Micrõm-Bal com a perna no ar'] },
@@ -263,8 +255,6 @@ export const GLOSSARIO = [
   { t: 'Murup Kokki', r: 'mureup kkeokki', s: 'Quebra com o joelho', g: 'Ataques de mão' },
   { t: 'Kundol Tchigui', r: 'keun dolcheogi', s: '“Grande dobradiça” (Kumgang)', g: 'Ataques de mão' },
   { t: 'Jagun Dol Tchigui', r: 'jageun dolcheogi', s: '“Pequena dobradiça” (Taebaek, Pyongwon)', g: 'Ataques de mão' },
-  { t: 'Mogue Tchigui', r: 'meonggae chigi', s: 'Golpe “canga”: cotovelos para os lados (Pyongwon) — confere', g: 'Ataques de mão', ok: false },
-  { t: 'Miturõ Pegui', r: '?', s: 'Soltar a mão agarrada (Taebaek) — confere', g: 'Ataques de mão', ok: false },
   // Chutes
   { t: 'Tchagui', r: 'chagi', s: 'Chute', g: 'Chutes' },
   { t: 'Ap Õligui', r: 'ap olligi', s: 'Elevação frontal da perna estendida (aquecimento/flexibilidade)', g: 'Chutes' },
@@ -307,15 +297,11 @@ export const GLOSSARIO = [
   { t: 'Ran-Gõrum', r: 'han georeum', s: 'Um passo', g: 'Deslocamentos' },
   { t: 'Micrõ', r: 'mikkeureo', s: 'Deslizando', g: 'Deslocamentos' },
   { t: 'Gatchin', r: '?', s: 'Tipo de passo (provavelmente passo curto/encadeado) — confere', g: 'Deslocamentos', ok: false },
-  { t: 'Anurõ Jetchyõturõ', r: '?', s: 'Torção de pulso para soltar/agarrar (Taebaek) — confere', g: 'Deslocamentos', ok: false },
   // Luta e outros
   { t: 'Kiõrugui', r: 'gyeorugi', s: 'Luta', g: 'Luta e treino' },
   { t: 'Jaiu Kiõrugui', r: 'jayu gyeorugi', s: 'Luta livre', g: 'Luta e treino' },
   { t: 'Matchõ Kyõrugui', r: 'matchwo gyeorugi', s: 'Luta combinada (ensaiada)', g: 'Luta e treino' },
   { t: 'Shirap Kiõrugui', r: 'sihap gyeorugi', s: 'Luta de competição, com contato e protetores', g: 'Luta e treino' },
-  { t: 'Rambõm Kiõrugui', r: 'hanbeon gyeorugi', s: 'Luta de um passo (sequências numeradas)', g: 'Luta e treino' },
-  { t: 'Sebõm Kiõrugui', r: 'sebeon gyeorugi', s: 'Luta de três passos', g: 'Luta e treino' },
-  { t: 'Sambõ Derion', r: '?', s: 'Numeração das sequências de luta de passos (1 a 25) — confere', g: 'Luta e treino', ok: false },
   { t: 'Mit Tchagui', r: 'mit chagi', s: 'Chutes na raquete', g: 'Luta e treino' },
   { t: 'Kiõkpa', r: 'gyeokpa', s: 'Quebramento', g: 'Luta e treino' },
   { t: 'Nolpi / Nolbi / Hin', r: 'nopi / neolbi / him', s: 'Quebramento de altura / de distância / de força', g: 'Luta e treino' },

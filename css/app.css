@@ -605,6 +605,7 @@ details[open] > summary .abre { transform: rotate(180deg); }
 .regra-exame > div + div { border-top-color: var(--roxo); }
 .regra-exame b { font-family: var(--serif); font-size: 1rem; }
 .regra-exame small { font-size: .78rem; line-height: 1.35; color: var(--suave); }
+.regra-exame .regra-rodape { grid-column: 1 / -1; margin: 0; padding: .55rem .85rem; font-size: .82rem; color: var(--tinta); background: var(--cartao); box-shadow: var(--sombra); border-left: 3px solid var(--verm); }
 .regra-exame .modo { align-self: flex-start; }
 .linha-ic { display: flex; align-items: center; gap: .85rem; }
 .linha-ic > .ic:first-child { width: 28px; height: 28px; color: var(--azul); }
