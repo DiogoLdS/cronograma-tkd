@@ -6,10 +6,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const numero = Number(process.env.NUMERO || 1);
 
 function trocar(arquivo, de, para) {
-  const antes = readFileSync(arquivo, 'utf8');
-  const depois = antes.replace(de, para);
-  if (depois === antes) throw new Error(`Não achei ${de} em ${arquivo}`);
-  writeFileSync(arquivo, depois);
+  const texto = readFileSync(arquivo, 'utf8');
+  const achou = typeof de === 'string' ? texto.includes(de) : de.test(texto);
+  if (!achou) throw new Error(`Não achei ${de} em ${arquivo}`);
+  writeFileSync(arquivo, texto.replace(de, para));
 }
 
 trocar('android/app/build.gradle', /versionCode \d+/, `versionCode ${numero}`);
