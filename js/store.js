@@ -26,6 +26,7 @@ function padrao() {
     config: { feriadosNacionais: true, feriadosRS: true },
     aulasCustom: [],
     aprendido: {},
+    respostas: {}, // perguntas que o app fez sobre os alunos: chave -> { r, em }
     criadoEm: new Date().toISOString(),
   };
 }
@@ -38,7 +39,10 @@ function migrar(e) {
     t.registros ||= {};
     t.focos ||= [];
   }
-  for (const a of e.alunos) a.check ||= {};
+  for (const a of e.alunos) {
+    a.check ||= {};
+    a.atencao ||= [];
+  }
   return e;
 }
 
@@ -99,5 +103,8 @@ export const escola = (id) => estado.escolas.find((e) => e.id === id);
 export const turma = (id) => estado.turmas.find((t) => t.id === id);
 export const aluno = (id) => estado.alunos.find((a) => a.id === id);
 export const alunosDaTurma = (turmaId) => estado.alunos.filter((a) => a.turmaId === turmaId).sort((a, b) => b.nivel - a.nivel || a.nome.localeCompare(b.nome));
+// Quem está treinando: sem os afastados (lesão, viagem) e sem quem parou. É o que o cronograma usa.
+export const ativo = (a) => !a.status || a.status === 'ativo';
+export const alunosAtivos = (turmaId) => alunosDaTurma(turmaId).filter(ativo);
 export const turmasDaEscola = (escolaId) => estado.turmas.filter((t) => t.escolaId === escolaId);
 export const examesOrdenados = () => [...estado.exames].sort((a, b) => a.data.localeCompare(b.data));

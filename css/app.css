@@ -303,6 +303,62 @@ legend { margin-bottom: .5rem; padding: 0; font-weight: 700; font-size: .85rem; 
 .caixa { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: transparent; border: 2px solid var(--linha2); border-radius: 2px; transition: all .3s var(--pulo); }
 .caixa .ic { width: 16px; height: 16px; stroke-width: 3; }
 .check-aluno input:checked + .caixa { color: #fff; background: var(--jade); border-color: var(--jade); transform: rotate(-6deg); }
+/* chamada: marcas por aluno */
+.ch-linha { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid var(--linha); }
+.ch-linha .check-aluno { border-bottom: 0; min-width: 0; }
+.check-aluno > span:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; min-width: 0; }
+.check-aluno .tag { font-weight: 800; }
+.tag-olho { color: var(--verm) !important; }
+.ch-mais { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 44px; height: 40px; background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.ch-mais i { width: 5px; height: 5px; background: var(--linha2); transform: rotate(45deg); transition: background .2s, transform .35s var(--pulo); }
+.ch-mais.tem i { background: var(--verm); }
+.ch-mais.aberto i { transform: rotate(135deg) scale(1.15); background: var(--tinta); }
+.ch-marcas { grid-column: 1 / -1; display: grid; gap: .3rem; padding: .1rem .2rem .75rem 2.4rem; animation: surge .35s var(--mola) both; }
+.ch-marcas small { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip-marca { display: inline-flex !important; cursor: pointer; }
+.chip-marca input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-marca span { padding: .32rem .6rem; font-size: .8rem; font-weight: 600; color: var(--cc); border: 1.5px solid currentColor; border-radius: 2px; transition: all .25s var(--pulo); }
+.chip-marca.dst span { border-style: dashed; }
+.chip-marca input:checked + span { color: #fffaf0; background: var(--cc); border-color: var(--cc); transform: rotate(-2deg); }
+.chip-marca input:focus-visible + span { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+/* perguntas do app */
+.pergunta { position: relative; margin-bottom: .8rem; padding: .95rem 1rem .85rem; background: var(--cartao); box-shadow: var(--sombra); border-left: 4px solid var(--ocre); }
+.pergunta::after { content: '?'; position: absolute; top: .2rem; right: .6rem; font-family: var(--serif); font-size: 2.4rem; font-weight: 700; line-height: 1; color: var(--ocre); opacity: .25; }
+.pg-cab { display: flex; align-items: flex-start; gap: .75rem; padding-right: 1.2rem; }
+.pg-cab .faixa-svg { margin-top: .25rem; width: 2.8rem; height: 1.3rem; }
+.pg-cab > div { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.pg-cab b { font-size: .98rem; line-height: 1.35; }
+.pg-cab small { font-size: .8rem; color: var(--suave); }
+.pg-turma { font-weight: 700; letter-spacing: .02em; }
+.pg-ic { display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; color: var(--ocre); }
+.pg-op { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.pg-op .btn { flex: 1 1 auto; min-height: 42px; padding: .45rem .8rem; font-size: .86rem; }
+.pg-modal .pergunta { box-shadow: none; background: var(--papel); }
+
+/* de olho nesta aula */
+.olho { padding: .4rem .9rem; border-top: 3px solid var(--verm); }
+.olho-linha { display: flex; align-items: flex-start; gap: .75rem; padding: .65rem 0; border-bottom: 1px dashed var(--linha2); opacity: .6; }
+.olho-linha:last-child { border-bottom: 0; }
+.olho-linha.hoje { opacity: 1; }
+.olho-linha .faixa-svg { margin-top: .2rem; }
+.olho-linha small { display: block; margin-top: .15rem; font-size: .82rem; color: var(--suave); }
+
+/* ficha do aluno */
+.ficha { margin: .4rem 0 1.1rem; padding-top: .6rem; border-top: 1px dashed var(--linha2); }
+.ficha h4 { margin: .6rem 0 .35rem; font-family: var(--serif); font-size: 1rem; }
+.ficha p { margin: .25rem 0; font-size: .9rem; }
+.olho-fichas { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .55rem; }
+.olho-ficha { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .1rem .2rem .65rem; color: #fffaf0; background: var(--cc); }
+.olho-ficha small { opacity: .85; font-size: .72rem; }
+.olho-ficha .btn-ic { width: 32px; height: 32px; color: inherit; }
+.chip-add { padding: .35rem .65rem; font-size: .8rem; font-weight: 600; color: var(--cc); background: none; border: 1.5px dashed currentColor; border-radius: 2px; cursor: pointer; }
+.chip-add:active { transform: scale(.96); }
+
+/* lista de alunos */
+.aluno.inativo { opacity: .5; }
+.de-olho { font-style: normal; font-weight: 700; color: var(--verm); }
 .promo { display: inline-flex; align-items: center; gap: .15rem; }
 .promo .ic { width: 14px; height: 14px; color: var(--suave); }
 

@@ -79,7 +79,7 @@ export function cicloAtual(turma, ref = hoje()) {
 // ---------- ajuda ----------
 
 function niveisDaTurma(turma) {
-  const set = new Set(store.alunosDaTurma(turma.id).map((a) => a.nivel));
+  const set = new Set(store.alunosAtivos(turma.id).map((a) => a.nivel));
   return [...set].sort((a, b) => a - b);
 }
 
@@ -162,7 +162,20 @@ function notasRecentes(turma, ateData) {
   return notas;
 }
 
-function pesosPara(grupo, fase, turma, notas) {
+// Alunos marcados para reforço (lista "De olho"): quantos por faixa e categoria.
+export function atencaoPorNivel(turma) {
+  const out = {};
+  for (const a of store.alunosAtivos(turma.id)) {
+    for (const f of a.atencao || []) {
+      if (!CATS_ROTACAO.includes(f.cat)) continue;
+      const m = (out[a.nivel] ||= {});
+      m[f.cat] = (m[f.cat] || 0) + 1;
+    }
+  }
+  return out;
+}
+
+function pesosPara(grupo, fase, turma, notas, atencao) {
   const p = { ...PESOS_FASE[fase] };
   const mp = MULT_PUBLICO[turma.publico] || {};
   for (const [c, m] of Object.entries(mp)) p[c] *= m;
@@ -176,11 +189,18 @@ function pesosPara(grupo, fase, turma, notas) {
     if (media < 1.8) p[c] *= 1.6;
     else if (media > 2.6) p[c] *= 0.85;
   }
+  // aulas futuras: cada aluno em reforço puxa um pouco mais daquela categoria (até +60%)
+  if (atencao) {
+    for (const c of CATS_ROTACAO) {
+      const n = grupo.niveis.reduce((s, nv) => s + (atencao[nv]?.[c] || 0), 0);
+      if (n) p[c] *= 1 + Math.min(0.6, 0.2 * n);
+    }
+  }
   return p;
 }
 
-function escolherCat(grupo, fase, turma, notas, h) {
-  const p = pesosPara(grupo, fase, turma, notas);
+function escolherCat(grupo, fase, turma, notas, h, atencao) {
+  const p = pesosPara(grupo, fase, turma, notas, atencao);
   const soma = Object.values(p).reduce((s, v) => s + v, 0);
   let melhor = null;
   let melhorScore = -Infinity;
@@ -237,6 +257,8 @@ function planejarCicloSemCache(turma, ciclo) {
   const datas = datasDeAula(turma, ciclo.inicio, ciclo.fim);
   const total = datas.length;
   const niveis = niveisDaTurma(turma);
+  const hojeStr = hoje();
+  const atencao = atencaoPorNivel(turma);
   const histN = {};
   const uso = {};
   const hojeTxt = hoje();
@@ -292,7 +314,7 @@ function planejarCicloSemCache(turma, ciclo) {
       const h = histGrupo(histN, g.niveis);
       let cat = g.catFixa || ov.cat || null;
       if (!cat && simulados[data]) cat = 'simulado';
-      if (!cat) cat = escolherCat(g, fase, turma, notas, h);
+      if (!cat) cat = escolherCat(g, fase, turma, notas, h, data >= hojeStr ? atencao : null);
       return { niveis: g.niveis.filter((n) => n >= 0), cat, foco: g.foco?.id || null, _g: g };
     });
 
@@ -377,7 +399,7 @@ function rotacionar(lista, inicio, qtd) {
 }
 
 export function conteudoDaParte(parte, turma) {
-  const alunos = store.alunosDaTurma(turma.id);
+  const alunos = store.alunosAtivos(turma.id);
   return parte.niveis.map((nivel) => {
     const dan = Math.min(...alunos.filter((a) => a.nivel === nivel).map((a) => a.dan || 1), 9) || 1;
     const c = curriculoDe(nivel, dan);
@@ -442,7 +464,7 @@ export function conteudoDaParte(parte, turma) {
 // ---------- sugestões automáticas de foco ----------
 
 export function sugestoesDeFoco(turma) {
-  const alunos = store.alunosDaTurma(turma.id);
+  const alunos = store.alunosAtivos(turma.id);
   const porNivel = {};
   for (const a of alunos) (porNivel[a.nivel] ||= []).push(a);
   const out = [];
@@ -463,6 +485,14 @@ export function sugestoesDeFoco(turma) {
       if (vals.length >= 2 && media < 1.8 && !out.some((o) => o.nivel === Number(nivel) && o.cat === cat)) {
         out.push({ nivel: Number(nivel), cat, porNotas: true, media });
       }
+    }
+  }
+  // pelos alunos em reforço: se boa parte da faixa está na lista "De olho" da mesma coisa, vale um foco
+  const at = atencaoPorNivel(turma);
+  for (const [nivel, cats] of Object.entries(at)) {
+    const total = porNivel[nivel]?.length || 0;
+    for (const [cat, n] of Object.entries(cats)) {
+      if (n >= 2 && n / total >= 0.4 && !out.some((o) => o.nivel === Number(nivel) && o.cat === cat)) out.push({ nivel: Number(nivel), cat, porAtencao: true, fracos: n, total });
     }
   }
   const jaTem = (turma.focos || []).map((f) => f.cat + ':' + f.niveis.join(','));
