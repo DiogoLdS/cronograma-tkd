@@ -1,0 +1,13 @@
+{
+  "appId": "app.cronogramatkd",
+  "appName": "Cronograma TKD",
+  "webDir": "www",
+  "backgroundColor": "#1d1b22",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "cronograma-tkd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cronograma de aulas de Taekwondo. O app é o próprio site (index.html, css, js); este arquivo só serve para gerar o APK no GitHub Actions.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  }
+}

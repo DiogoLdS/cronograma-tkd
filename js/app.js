@@ -1,0 +1,1584 @@
+import * as store from './store.js';
+import * as P from './planejador.js';
+import { $, esc, icon, selo, faixaChip, faixaPonto, faixaSvg, catChip, barraFaixas, legendaFaixas, toast, abrirModal, fecharModal, confirmar, dadosDoForm, vazio, rosto } from './ui.js';
+import { FAIXAS, SECOES, CHECK_ITENS, checkItensDe, curriculoDe, modoExame, GLOSSARIO, CONTAGEM, ESPIRITO, JURAMENTO, NIVEL_NOMES_DECORADOS } from './data/curriculo.js';
+import { POOMSE } from './data/poomse.js';
+import { CATEGORIAS, CATS_ROTACAO, PUBLICOS, aulaPorId, AULAS } from './data/aulas.js';
+import { classificar, aprender, descreverResultado } from './classificador.js';
+import { hoje, formatar, formatarCurto, diffDias, somarDias, diaSemana, DIAS_SEMANA, DIAS_SEMANA_LONGO, MESES, feriadosDoAno, paraData } from './datas.js';
+import * as timer from './timer.js';
+
+const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
+const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
+let instalar = null;
+const reduzMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ======================= ESTRUTURA FIXA =======================
+
+const ABAS = [
+  ['inicio', '/', 'inicio', 'Início'],
+  ['turmas', '/turmas', 'turmas', 'Turmas'],
+  ['biblioteca', '/biblioteca', 'aulas', 'Aulas'],
+  ['curriculo', '/curriculo', 'curriculo', 'Currículo'],
+  ['mais', '/mais', 'mais', 'Mais'],
+];
+const TAEGUK = `<svg class="taeguk" viewBox="0 0 100 100" aria-hidden="true"><path d="M0 50a50 50 0 0 1 100 0 25 25 0 0 1-50 0 25 25 0 0 0-50 0z" fill="var(--verm)"/><path d="M100 50a50 50 0 0 1-100 0 25 25 0 0 1 50 0 25 25 0 0 0 50 0z" fill="var(--azul)"/></svg>`;
+
+const app = document.getElementById('app');
+app.innerHTML = `
+  <header class="topo" id="topo"></header>
+  <main class="conteudo" id="conteudo"></main>
+  <nav class="abas" id="abas">
+    <span class="abas-ind" aria-hidden="true"></span>
+    ${ABAS.map(([id, h, ic, nome], i) => `<a href="#${h}" data-aba="${id}" style="--k:${i}">${icon(ic)}<span>${nome}</span></a>`).join('')}
+  </nav>`;
+const elTopo = $('#topo');
+const elConteudo = $('#conteudo');
+const elAbas = $('#abas');
+
+// ======================= ROTEADOR =======================
+
+const pilha = [];
+let rotaAnterior = null;
+
+function rota() {
+  return location.hash.slice(1) || '/';
+}
+
+function direcao(nova, antiga) {
+  const pn = nova.split('?')[0];
+  const pa = antiga.split('?')[0];
+  const ia = ABAS.findIndex((a) => a[1] === pn);
+  const ib = ABAS.findIndex((a) => a[1] === pa);
+  if (ia >= 0 && ib >= 0) return ia > ib ? 'frente' : 'tras';
+  if (pn === pa) return 'fade';
+  if (pilha.length >= 1 && pilha[pilha.length - 1] === nova && pilha.voltou) return 'tras';
+  const prof = (x) => x.split('/').filter(Boolean).length;
+  return prof(pn) >= prof(pa) ? 'frente' : 'tras';
+}
+
+function montarPagina(r) {
+  const [caminho, qs] = r.split('?');
+  const params = new URLSearchParams(qs || '');
+  const p = caminho.split('/').filter(Boolean).map(decodeURIComponent);
+  try {
+    switch (p[0]) {
+      case undefined: return paginaInicio();
+      case 'turmas': return paginaTurmas();
+      case 'turma': return paginaTurma(p[1], params.get('aba') || 'cronograma');
+      case 'aula': return paginaSessao(p[1], p[2]);
+      case 'biblioteca': return p[1] ? paginaAula(p[1]) : paginaBiblioteca();
+      case 'nova-aula': return paginaNovaAula(params.get('id'));
+      case 'curriculo': return p[1] !== undefined ? paginaFaixa(Number(p[1]), Number(params.get('dan') || 1)) : paginaCurriculo();
+      case 'poomse': return paginaPoomse(p[1]);
+      case 'dicionario': return paginaDicionario();
+      case 'mais': return paginaMais();
+      case 'painel': return paginaPainel();
+      case 'exames': return paginaExames();
+      case 'folgas': return paginaFolgas();
+      case 'timer': return paginaTimer();
+      case 'backup': return paginaBackup();
+      case 'sobre': return paginaSobre();
+      default: return { titulo: 'Ops', voltar: true, html: vazio('info', 'Página não encontrada', 'Volte para o início.') };
+    }
+  } catch (err) {
+    console.error(err);
+    return { titulo: 'Erro', voltar: true, html: vazio('info', 'Algo deu errado nesta tela', String(err.message || err)) };
+  }
+}
+
+function render() {
+  const r = rota();
+  const mudou = r !== rotaAnterior;
+  if (mudou && rotaAnterior?.startsWith('/timer') && !r.startsWith('/timer')) timer.timerSaiu();
+  const pag = montarPagina(r);
+  const y = window.scrollY;
+
+  const atualizar = () => {
+    elTopo.className = `topo ${pag.voltar ? 'com-voltar' : ''}`;
+    elTopo.innerHTML = `
+      ${pag.voltar ? `<button class="topo-voltar" data-act="voltar" aria-label="Voltar">${icon('voltar')}</button>` : `<span class="topo-logo">${TAEGUK}</span>`}
+      <h1>${esc(pag.titulo)}</h1>
+      ${pag.topo || ''}`;
+    elConteudo.innerHTML = pag.html;
+    const idx = ABAS.findIndex((a) => a[0] === pag.aba);
+    elAbas.style.setProperty('--ativa', Math.max(0, idx));
+    elAbas.classList.toggle('sem-ativa', idx < 0);
+    elAbas.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.aba === pag.aba));
+    elConteudo.classList.toggle('animar', mudou);
+    if (mudou) {
+      window.scrollTo(0, 0);
+      elConteudo.querySelectorAll('.stagger').forEach((l) => [...l.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14))));
+      if (!reduzMovimento()) elConteudo.querySelectorAll('[data-conta]').forEach(contar);
+    } else window.scrollTo(0, y);
+    pag.depois?.();
+  };
+
+  if (mudou && rotaAnterior !== null && document.startViewTransition && !reduzMovimento() && !document.hidden) {
+    document.documentElement.dataset.dir = direcao(r, rotaAnterior);
+    const vt = document.startViewTransition(atualizar);
+    // se a animação for interrompida (tela girou, app foi para o fundo), a troca de tela acontece igual
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+    vt.updateCallbackDone.catch((err) => console.error(err));
+  } else atualizar();
+  rotaAnterior = r;
+}
+
+// número que conta de 0 até o valor
+function contar(el) {
+  const alvo = Number(el.dataset.conta);
+  if (!alvo) return;
+  const t0 = performance.now();
+  const dur = Math.min(1100, 500 + alvo * 8);
+  const passo = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(passo);
+  };
+  el.textContent = '0';
+  requestAnimationFrame(passo);
+}
+
+// ======================= PEDAÇOS COMUNS =======================
+
+function titulo(texto, sub = '') {
+  return `<h2 class="sec"><span>${esc(texto)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</h2>`;
+}
+
+function plural(n, um, varios) {
+  return `${n} ${n === 1 ? um : varios}`;
+}
+
+function classifHtml(r, vazioTxt = 'Escreva acima que eu identifico o tipo de aula.') {
+  if (r === null) return `${icon('info')}<span>${esc(vazioTxt)}</span>`;
+  return `${r.cat ? selo(r.cat) : icon('info')}<span>${esc(descreverResultado(r))}</span>`;
+}
+
+// redesenha a caixa "Entendi como..." sem repetir a animação do carimbo enquanto a categoria não muda
+function pintarClassif(box, r, vazioTxt) {
+  const antes = box.dataset.cat || '';
+  box.innerHTML = classifHtml(r, vazioTxt);
+  const agora = r?.cat || '';
+  box.dataset.cat = agora;
+  if (agora && agora === antes) box.querySelector('.selo')?.style.setProperty('animation', 'none');
+}
+
+function saudacao() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
+function proximoExame() {
+  return store.examesOrdenados().find((e) => e.data >= hoje());
+}
+
+// ======================= INÍCIO =======================
+
+function paginaInicio() {
+  const s = store.get();
+  const h = hoje();
+  let html = '';
+  const ex = proximoExame();
+
+  let aulasAteExame = 0;
+  if (ex) {
+    for (const t of s.turmas) {
+      const c = P.ciclos(t).find((x) => x.exame.id === ex.id);
+      if (c) aulasAteExame += P.planejarCiclo(t, c).filter((x) => x.data >= h && x.registro?.status !== 'nao_teve').length;
+    }
+  }
+
+  html += `<section class="hero">
+    <div class="hero-deco">${TAEGUK}</div>
+    <p class="hero-sauda">${saudacao()}, professor</p>
+    ${ex ? (() => {
+      const d = diffDias(h, ex.data);
+      return `<a class="hero-conta" href="#/exames">
+        <span class="enso">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><path class="enso-a" pathLength="100" d="M61 13c26 0 46 20 46 46 0 27-21 48-48 47-26-1-46-21-45-48 1-20 13-36 31-42"/><path class="enso-b" pathLength="100" d="M57 18c24-1 43 17 44 41"/></svg>
+          <b ${d > 0 ? `data-conta="${d}"` : ''}>${d === 0 ? 'Hoje' : d}</b>
+        </span>
+        <span class="hero-txt">
+          <small>${d === 0 ? 'é dia de' : d === 1 ? 'dia para o' : 'dias para o'}</small>
+          <b>${esc(ex.nome)}</b>
+          <span>${formatar(ex.data, { ano: true })}</span>
+          ${ex.provisoria ? '<em class="tag-aviso">data provisória</em>' : ''}
+        </span>
+      </a>`;
+    })() : `<a class="hero-conta" href="#/exames"><span class="hero-txt"><b>Nenhum exame marcado</b><span>Toque para cadastrar a data</span></span></a>`}
+    ${s.turmas.length ? `<div class="hero-numeros">
+      <span><b data-conta="${s.turmas.length}">${s.turmas.length}</b>${s.turmas.length === 1 ? 'turma' : 'turmas'}</span>
+      <span><b data-conta="${s.alunos.length}">${s.alunos.length}</b>${s.alunos.length === 1 ? 'aluno' : 'alunos'}</span>
+      <span><b data-conta="${aulasAteExame}">${aulasAteExame}</b>aulas até lá</span>
+    </div>` : ''}
+  </section>`;
+
+  if (instalar) html += `<button class="card instalar" data-act="instalar">${icon('instalar')}<span><b>Instalar o app no celular</b><small>Fica com ícone na tela inicial e funciona sem internet.</small></span>${icon('seta')}</button>`;
+
+  if (!s.escolas.length) {
+    html += `<section class="boas-vindas">
+      ${titulo('Vamos começar')}
+      <ol class="passos-inicio stagger">
+        <li><span class="num-kr">하나</span><div><b>Cadastre a escola</b><small>Pode ter várias escolas no mesmo perfil.</small></div></li>
+        <li><span class="num-kr">둘</span><div><b>Crie as turmas</b><small>Dias da semana, horário e público.</small></div></li>
+        <li><span class="num-kr">셋</span><div><b>Adicione os alunos</b><small>Com a faixa de cada um.</small></div></li>
+      </ol>
+      <p class="leve">O app monta sozinho as aulas até o exame, equilibrando técnica, poom-se, luta, circuito, alongamento e jogos.</p>
+      <button class="btn btn-acento btn-g" data-act="nova-escola">${icon('add')}<span>Cadastrar a primeira escola</span></button>
+    </section>`;
+    return { titulo: 'Cronograma TKD', html, aba: 'inicio' };
+  }
+  if (!s.turmas.length) {
+    html += `<div class="card destaque">${icon('turmas')}<div><b>Agora crie a primeira turma</b><p class="leve">Escolha os dias de aula e o app monta o cronograma.</p><button class="btn btn-acento" data-act="nova-turma" data-escola="${s.escolas[0].id}">${icon('add')}<span>Nova turma</span></button></div></div>`;
+  }
+
+  const deHoje = [];
+  for (const t of s.turmas) {
+    const ses = P.sessaoEm(t, h);
+    if (ses) deHoje.push({ t, ses });
+  }
+  deHoje.sort((a, b) => (a.t.horario || '').localeCompare(b.t.horario || ''));
+  html += titulo('Hoje', formatar(h));
+  if (deHoje.length) html += `<div class="linha-tempo stagger">${deHoje.map(({ t, ses }) => sessaoCard(t, ses, true)).join('')}</div>`;
+  else {
+    const folga = P.ehFolga(h, null);
+    html += `<div class="card nada">${icon(folga ? 'sol' : 'calendario')}<span>${folga ? `${esc(folga)}: sem aula.` : 'Nenhuma turma tem aula hoje.'}</span></div>`;
+  }
+
+  const prox = [];
+  for (let i = 1; i <= 10 && prox.length < 8; i++) {
+    const d = somarDias(h, i);
+    for (const t of s.turmas) {
+      const ses = P.sessaoEm(t, d);
+      if (ses && ses.registro?.status !== 'nao_teve') prox.push({ t, ses });
+    }
+  }
+  if (prox.length) html += titulo('Próximas aulas') + `<div class="linha-tempo stagger">${prox.slice(0, 8).map(({ t, ses }) => sessaoCard(t, ses, true)).join('')}</div>`;
+
+  const niveis = s.alunos.map((a) => a.nivel);
+  html += titulo('Alunos') + `<a class="card card-link" href="#/painel">
+      <div class="linha-entre"><b class="serif grande">${plural(s.alunos.length, 'aluno', 'alunos')}</b><span class="link">Ver painel ${icon('seta')}</span></div>
+      ${barraFaixas(niveis)}
+      ${legendaFaixas(niveis)}
+    </a>`;
+  return { titulo: 'Cronograma TKD', html, aba: 'inicio' };
+}
+
+function statusIcone(ses) {
+  const r = ses.registro;
+  if (r?.status === 'feita') return `<span class="st st-ok" title="Feita">${icon('check')}</span>`;
+  if (r?.status === 'nao_teve') return `<span class="st st-no" title="Não teve">${icon('x')}</span>`;
+  if (r?.status === 'prevista') return '<span class="st st-prev" title="Passou (não confirmada)">passou</span>';
+  if (ses.hoje) return '<span class="st st-hoje">hoje</span>';
+  if (ses.fixada) return `<span class="st st-fix" title="Escolhida por você">${icon('pino')}</span>`;
+  return '';
+}
+
+function sessaoCard(t, ses, mostrarTurma = false) {
+  const esc_ = store.escola(t.escolaId);
+  const dow = diaSemana(ses.data);
+  const partes = ses.partes || [];
+  const cancelada = ses.registro?.status === 'nao_teve';
+  const titulos = partes.map((p) => aulaPorId(p.aulaId, store.get().aulasCustom)?.titulo || (p.texto ? '“' + p.texto.slice(0, 60) + '”' : '')).filter(Boolean).join(' · ');
+  const cls = cancelada ? 'cancelada' : ses.passado ? 'passada' : ses.hoje ? 'hoje' : '';
+  const cats = cancelada
+    ? '<span class="s-cat" style="--cc:#8a8378">Não teve aula</span>'
+    : partes.map((p) => `<span class="s-cat" style="--cc:${CATEGORIAS[p.cat].cor}">${esc(CATEGORIAS[p.cat].nome)}${partes.length > 1 ? `<span class="pontos">${p.niveis.map(faixaPonto).join('')}</span>` : ''}</span>`).join('<i class="s-mais">+</i>');
+  return `<a class="sessao ${cls}" href="#/aula/${t.id}/${ses.data}">
+    <span class="s-data"><b>${ses.data.slice(8)}</b><small>${DIAS_SEMANA[dow]}</small></span>
+    <span class="s-selos">${cancelada ? `<span class="selo selo-vazio">${icon('x')}</span>` : partes.map((p) => selo(p.cat)).join('')}</span>
+    <span class="s-corpo">
+      ${mostrarTurma ? `<span class="s-turma">${esc(t.nome)} · ${esc(esc_?.nome || '')}${t.horario ? ' · ' + esc(t.horario) : ''}</span>` : ''}
+      <span class="s-cats">${cats}</span>
+      ${titulos && !cancelada ? `<span class="s-aula">${esc(titulos)}</span>` : ''}
+    </span>
+    ${statusIcone(ses)}
+  </a>`;
+}
+
+// ======================= TURMAS =======================
+
+function paginaTurmas() {
+  const s = store.get();
+  if (!s.escolas.length) {
+    return { titulo: 'Escolas e turmas', aba: 'turmas', html: vazio('escola', 'Nenhuma escola ainda', 'Cadastre a primeira escola onde você dá aula.', `<button class="btn btn-acento" data-act="nova-escola">${icon('add')}<span>Nova escola</span></button>`) };
+  }
+  let html = '';
+  for (const e of s.escolas) {
+    const turmas = store.turmasDaEscola(e.id);
+    const qtd = s.alunos.filter((a) => turmas.some((t) => t.id === a.turmaId)).length;
+    html += `<section class="escola">
+      <div class="escola-cab">
+        <span class="escola-ic">${icon('escola')}</span>
+        <div><h2>${esc(e.nome)}</h2><small>${plural(turmas.length, 'turma', 'turmas')} · ${plural(qtd, 'aluno', 'alunos')}</small></div>
+        <button class="btn-ic" data-act="editar-escola" data-id="${e.id}" aria-label="Editar escola">${icon('editar')}</button>
+      </div>
+      <div class="stagger">${turmas.map((t) => turmaCard(t)).join('')}</div>
+      ${turmas.length ? '' : '<p class="leve">Nenhuma turma nesta escola.</p>'}
+      <button class="btn btn-tracejado" data-act="nova-turma" data-escola="${e.id}">${icon('add')}<span>Nova turma em ${esc(e.nome)}</span></button>
+    </section>`;
+  }
+  html += `<button class="btn btn-g" data-act="nova-escola">${icon('escola')}<span>Nova escola</span></button>`;
+  return { titulo: 'Escolas e turmas', html, aba: 'turmas' };
+}
+
+function turmaCard(t) {
+  const als = store.alunosDaTurma(t.id);
+  const prox = P.proximaSessao(t);
+  return `<a class="card turma" href="#/turma/${t.id}">
+    <div class="linha-entre"><b class="serif">${esc(t.nome)}</b><span class="contador">${als.length}<small>${als.length === 1 ? 'aluno' : 'alunos'}</small></span></div>
+    <div class="meta">${icon('calendario')}<span>${diasTxt(t.dias)}</span>${t.horario ? `${icon('relogio')}<span>${esc(t.horario)}</span>` : ''}<span class="meta-pub">${esc(PUBLICOS[t.publico] || '')}</span></div>
+    ${barraFaixas(als.map((a) => a.nivel))}
+    ${prox ? `<div class="prox"><small>Próxima · ${formatar(prox.data)}</small>${prox.partes.map((p) => catChip(p.cat)).join('')}</div>` : ''}
+  </a>`;
+}
+
+function diasTxt(dias = []) {
+  if (!dias.length) return 'sem dias definidos';
+  if (dias.length === 5 && [1, 2, 3, 4, 5].every((d) => dias.includes(d))) return 'Seg a Sex';
+  return [...dias].sort().map((d) => DIAS_SEMANA[d]).join(', ');
+}
+
+function paginaTurma(id, aba) {
+  const t = store.turma(id);
+  if (!t) return { titulo: 'Turma', voltar: true, html: vazio('turmas', 'Turma não encontrada', '') };
+  const e = store.escola(t.escolaId);
+  const abas = [['cronograma', 'calendario', 'Cronograma'], ['alunos', 'turmas', 'Alunos'], ['foco', 'alvo', 'Foco'], ['ajustes', 'ajustes', 'Ajustes']];
+  let corpo = '';
+  if (aba === 'alunos') corpo = abaAlunos(t);
+  else if (aba === 'foco') corpo = abaFoco(t);
+  else if (aba === 'ajustes') corpo = abaAjustes(t);
+  else corpo = abaCronograma(t);
+  const html = `
+    <div class="turma-cab"><span>${icon('escola')}${esc(e?.nome || '')}</span><span>${icon('calendario')}${diasTxt(t.dias)}${t.horario ? ' · ' + esc(t.horario) : ''}${t.duracao ? ' · ' + t.duracao + ' min' : ''}</span></div>
+    <nav class="segmentos">${abas.map(([k, ic, n]) => `<a href="#/turma/${t.id}?aba=${k}" class="${aba === k ? 'on' : ''}">${icon(ic)}<span>${n}</span></a>`).join('')}</nav>
+    <div class="aba-corpo">${corpo}</div>`;
+  return { titulo: t.nome, voltar: true, aba: 'turmas', html };
+}
+
+function distribuicao(cont) {
+  const total = Object.values(cont).reduce((s, v) => s + v, 0) || 1;
+  const ks = TODAS_CATS.filter((k) => cont[k]);
+  return `<div class="dist-barra">${ks.map((k) => `<span style="flex:${cont[k]};--cc:${CATEGORIAS[k].cor}" title="${esc(CATEGORIAS[k].nome)}: ${cont[k]}"></span>`).join('')}</div>
+    <div class="dist-legenda">${ks.map((k) => `<span>${selo(k)}${esc(CATEGORIAS[k].nome)} <b>${cont[k]}</b><small>${Math.round((cont[k] / total) * 100)}%</small></span>`).join('')}</div>`;
+}
+
+function abaCronograma(t) {
+  if (!t.dias?.length) return vazio('calendario', 'Escolha os dias de aula', 'Diga em quais dias da semana essa turma tem aula.', `<a class="btn btn-acento" href="#/turma/${t.id}?aba=ajustes">Definir dias</a>`);
+  const cs = P.ciclos(t).filter((c) => c.fim >= c.inicio);
+  if (!cs.length) return vazio('medalha', 'Nenhum exame depois do início', 'Cadastre a data do próximo exame em Mais › Exames.', `<a class="btn btn-acento" href="#/exames">Ver exames</a>`);
+  const atual = Math.max(0, cs.findIndex((c) => c.fim >= hoje()));
+  let idx = ui.ciclo[t.id] ?? atual;
+  idx = Math.min(Math.max(0, idx), cs.length - 1);
+  const c = cs[idx];
+  const sess = P.planejarCiclo(t, c);
+  const h = hoje();
+
+  const cont = {};
+  sess.filter((s) => s.registro?.status !== 'nao_teve').forEach((s) => s.partes.forEach((p) => (cont[p.cat] = (cont[p.cat] || 0) + 1)));
+  const faseAtual = sess.find((s) => s.data >= h)?.fase;
+  const prox = sess.find((s) => s.data >= h && !s.registro);
+
+  let html = `<section class="card ciclo">
+    <div class="ciclo-nav">
+      <button class="btn-ic" data-act="ciclo" data-turma="${t.id}" data-i="${idx - 1}" ${idx <= 0 ? 'disabled' : ''} aria-label="Ciclo anterior">${icon('voltar')}</button>
+      <div class="ciclo-tit"><small>Rumo ao</small><b>${esc(c.exame.nome)}</b><small>${formatar(c.exame.data, { ano: true })}${c.exame.provisoria ? ' · provisória' : ''}</small></div>
+      <button class="btn-ic" data-act="ciclo" data-turma="${t.id}" data-i="${idx + 1}" ${idx >= cs.length - 1 ? 'disabled' : ''} aria-label="Próximo ciclo">${icon('seta')}</button>
+    </div>
+    <div class="ciclo-info"><span><b>${sess.length}</b> ${sess.length === 1 ? 'aula' : 'aulas'}</span>${faseAtual ? `<span class="fase-chip fase-${faseAtual}">${P.FASES[faseAtual].nome}</span>` : ''}</div>
+    ${sess.length ? distribuicao(cont) : ''}
+  </section>`;
+  if (prox) html += `<button class="btn btn-acento btn-g" data-act="trocar-cat" data-turma="${t.id}" data-data="${prox.data}">${icon('raio')}<span>Escolher a próxima aula <small>${formatar(prox.data)}</small></span></button>`;
+  if (!sess.length) return html + vazio('sol', 'Nenhuma aula neste ciclo', 'Pode ser férias, feriados ou o ciclo já passou. Confira em Mais › Feriados e férias.');
+
+  const passadas = sess.filter((s) => s.data < h);
+  const futuras = sess.filter((s) => s.data >= h);
+  if (passadas.length) {
+    const aberto = ui.passadas[t.id];
+    html += `<button class="btn btn-link" data-act="passadas" data-turma="${t.id}">${icon(aberto ? 'olhoFechado' : 'olho')}<span>${aberto ? 'Esconder' : 'Mostrar'} ${plural(passadas.length, 'aula anterior', 'aulas anteriores')}</span></button>`;
+    if (aberto) html += listaSessoes(t, passadas);
+  }
+  html += listaSessoes(t, futuras);
+  return html;
+}
+
+function listaSessoes(t, sess) {
+  let html = '';
+  let mes = '';
+  let fase = '';
+  let aberto = false;
+  for (const s of sess) {
+    const m = s.data.slice(0, 7);
+    if (m !== mes) {
+      if (aberto) html += '</div>';
+      mes = m;
+      const d = paraData(s.data);
+      html += `<h3 class="mes"><span>${MESES[d.getMonth()]}</span><small>${d.getFullYear()}</small></h3><div class="linha-tempo stagger">`;
+      aberto = true;
+    }
+    if (s.fase !== fase) {
+      fase = s.fase;
+      html += `<div class="fase fase-${fase}"><b>${P.FASES[fase].nome}</b><span>${esc(P.FASES[fase].desc)}</span></div>`;
+    }
+    html += sessaoCard(t, s);
+  }
+  if (aberto) html += '</div>';
+  return html;
+}
+
+function prontidao(a) {
+  const itens = checkItensDe(a.nivel, a.dan || 1);
+  const avaliados = itens.filter((k) => a.check?.[k] !== undefined);
+  if (!avaliados.length) return null;
+  return Math.round((itens.reduce((s, k) => s + (a.check?.[k] || 0), 0) / (itens.length * 2)) * 100);
+}
+
+function frequencia(t, a) {
+  let chamadas = 0;
+  let pres = 0;
+  for (const r of Object.values(t.registros || {})) {
+    if (!Array.isArray(r.presentes)) continue;
+    chamadas++;
+    if (r.presentes.includes(a.id)) pres++;
+  }
+  return chamadas ? Math.round((pres / chamadas) * 100) : null;
+}
+
+function abaAlunos(t) {
+  const als = store.alunosDaTurma(t.id);
+  let html = '';
+  if (als.length) {
+    const media = Math.round(als.reduce((s, a) => s + a.nivel, 0) / als.length);
+    html += `<div class="card">
+      <div class="linha-entre"><b class="serif grande">${plural(als.length, 'aluno', 'alunos')}</b><span class="media">média ${faixaChip(media, { curto: true })}</span></div>
+      ${barraFaixas(als.map((a) => a.nivel))}
+      ${legendaFaixas(als.map((a) => a.nivel))}
+    </div>`;
+  }
+  html += `<div class="linha-botoes"><button class="btn btn-acento" data-act="novo-aluno" data-turma="${t.id}">${icon('add')}<span>Aluno</span></button>${als.length ? `<button class="btn" data-act="varios-alunos" data-turma="${t.id}">${icon('lista')}<span>Vários</span></button><button class="btn" data-act="promover" data-turma="${t.id}">${icon('promover')}<span>Pós-exame</span></button>` : ''}</div>`;
+  if (!als.length) return html + vazio('pessoa', 'Nenhum aluno', 'Adicione os alunos com a faixa de cada um. O cronograma usa isso para dividir o conteúdo por faixa.');
+  html += `<p class="dica">Toque no aluno para marcar o que ele já domina no checklist do exame. Isso ajuda o app a sugerir focos.</p>`;
+  html += `<div class="lista-alunos stagger">${als
+    .map((a) => {
+      const pr = prontidao(a);
+      const fr = frequencia(t, a);
+      return `<button class="aluno" data-act="editar-aluno" data-id="${a.id}">
+        ${faixaSvg(a.nivel, { dan: a.dan })}
+        <span class="aluno-nome"><b>${esc(a.nome)}</b><small>${esc(FAIXAS[a.nivel].nome)}${a.nivel === 10 && a.dan ? ` · ${a.dan}º Dan` : ''}</small></span>
+        <span class="aluno-info">
+          ${pr !== null ? `<span class="pront" title="Pronto para o exame"><span style="--p:${pr}%"></span><small>${pr}%</small></span>` : ''}
+          ${fr !== null ? `<small class="freq">${icon('chamada')}${fr}%</small>` : ''}
+        </span>
+      </button>`;
+    })
+    .join('')}</div>`;
+  return html;
+}
+
+function abaFoco(t) {
+  const niveis = [...new Set(store.alunosDaTurma(t.id).map((a) => a.nivel))].sort((a, b) => a - b);
+  let html = `<div class="card explica">${icon('alvo')}<p>Use o foco quando algumas faixas precisam de reforço. Ex.: <i>amarelas e laranjas estão fracas em técnica</i>. Essas faixas ganham mais aulas daquilo até o exame e as outras seguem o plano. Quando as duas coisas caem no mesmo dia, a turma é dividida.</p></div>`;
+  html += `<button class="btn btn-acento btn-g" data-act="novo-foco" data-turma="${t.id}" ${niveis.length ? '' : 'disabled'}>${icon('add')}<span>Novo foco</span></button>`;
+  if (!niveis.length) html += `<p class="leve">Cadastre os alunos primeiro.</p>`;
+  const focos = t.focos || [];
+  if (focos.length) {
+    html += titulo('Focos ativos') + `<div class="stagger">${focos
+      .map((f) => `<div class="card foco" style="--cc:${CATEGORIAS[f.cat].cor}">
+        <div class="linha-entre">${catChip(f.cat, { grande: true })}<button class="btn-ic" data-act="remover-foco" data-turma="${t.id}" data-id="${f.id}" aria-label="Remover">${icon('lixo')}</button></div>
+        <div class="faixas-linha">${f.niveis.map((n) => faixaChip(n, { curto: true })).join('')}</div>
+        <small class="leve">Intensidade ${f.intensidade === 'forte' ? '<b>forte</b> (quase toda aula)' : '<b>leve</b> (mais vezes que o normal)'} · até ${f.ate ? formatar(f.ate) : 'o próximo exame'}</small>
+      </div>`)
+      .join('')}</div>`;
+  }
+  const sug = P.sugestoesDeFoco(t);
+  if (sug.length) {
+    html += titulo('Sugestões do app') + `<div class="stagger">${sug
+      .map((s) => `<div class="card sugestao">
+        <div>${faixaChip(s.nivel, { curto: true })} ${s.porNotas ? `foi mal nas últimas aulas de ${catChip(s.cat)}` : `${s.fracos} de ${s.total} ainda não dominam <b>${esc(CHECK_ITENS[s.item])}</b>`}</div>
+        <button class="btn" data-act="criar-foco-sug" data-turma="${t.id}" data-nivel="${s.nivel}" data-cat="${s.cat}">${icon('alvo')}<span>Criar foco em ${esc(CATEGORIAS[s.cat].nome)}</span></button>
+      </div>`)
+      .join('')}</div>`;
+  }
+  return html;
+}
+
+function abaAjustes(t) {
+  return `<form class="form card" data-form="turma" data-id="${t.id}">
+    ${camposTurma(t)}
+    <button class="btn btn-pri btn-g">${icon('check')}<span>Salvar</span></button>
+  </form>
+  <button class="btn btn-perigo btn-g" data-act="excluir-turma" data-id="${t.id}">${icon('lixo')}<span>Excluir turma</span></button>`;
+}
+
+function camposTurma(t = {}, s = store.get()) {
+  const dias = t.dias || [1, 2, 3, 4, 5];
+  return `
+    <label>Nome da turma<input name="nome" required value="${esc(t.nome || '')}" placeholder="Ex.: Infantil manhã"></label>
+    <label>Escola<select name="escolaId">${s.escolas.map((e) => `<option value="${e.id}" ${e.id === t.escolaId ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></label>
+    <fieldset><legend>Dias de aula</legend><div class="dias">${DIAS_SEMANA.map((d, i) => `<label class="dia"><input type="checkbox" name="dias[]" value="${i}" ${dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
+    <div class="duas">
+      <label>Horário<input type="time" name="horario" value="${esc(t.horario || '')}"></label>
+      <label>Duração (min)<input type="number" name="duracao" min="20" max="180" value="${t.duracao || 60}"></label>
+    </div>
+    <label>Público<select name="publico">${Object.entries(PUBLICOS).map(([k, n]) => `<option value="${k}" ${k === (t.publico || 'misto') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <label>Início das aulas desta turma<input type="date" name="inicio" value="${esc(t.inicio || hoje())}"><small>O cronograma começa a partir desta data.</small></label>`;
+}
+
+// ======================= SESSÃO (uma aula) =======================
+
+function paginaSessao(turmaId, data) {
+  const t = store.turma(turmaId);
+  if (!t) return { titulo: 'Aula', voltar: true, html: vazio('turmas', 'Turma não encontrada', '') };
+  const ses = P.sessaoEm(t, data);
+  if (!ses) return { titulo: 'Aula', voltar: true, html: vazio('calendario', 'Sem aula nesta data', P.ehFolga(data, t) || 'Esse dia não está no cronograma desta turma.') };
+  const s = store.get();
+  const reg = ses.registro;
+  const cancelada = reg?.status === 'nao_teve';
+  const d = paraData(data);
+  let html = `<section class="sessao-cab">
+    <div class="sc-data"><b>${data.slice(8)}</b><span>${MESES[d.getMonth()].slice(0, 3)}</span></div>
+    <div class="sc-info">
+      <b>${DIAS_SEMANA_LONGO[d.getDay()].replace(/^./, (c) => c.toUpperCase())}${d.getDay() > 0 && d.getDay() < 6 ? '-feira' : ''}</b>
+      <small>${esc(t.nome)} · ${esc(store.escola(t.escolaId)?.nome || '')}${t.horario ? ' · ' + esc(t.horario) : ''}</small>
+      <div class="sc-prog"><span class="fase-chip fase-${ses.fase}">${P.FASES[ses.fase].nome}</span><small>aula ${ses.idx + 1} de ${ses.total}</small></div>
+      <div class="sc-barra"><span style="--p:${((ses.idx + 1) / ses.total) * 100}%"></span></div>
+    </div>
+  </section>`;
+
+  if (reg) {
+    const txt = { feita: ['check', 'Aula registrada como feita'], prevista: ['relogio', 'Já passou: considerada feita como planejado'], nao_teve: ['x', 'Não teve aula'] }[reg.status];
+    html += `<div class="aviso-linha reg-${reg.status}">${icon(txt[0])}<span>${txt[1]}${reg.texto ? `<small>“${esc(reg.texto)}”</small>` : ''}</span></div>`;
+  } else if (ses.fixada) {
+    html += `<div class="aviso-linha fixada">${icon('pino')}<span>Você escolheu esta aula.</span><button class="btn-link" data-act="auto" data-turma="${t.id}" data-data="${data}">Voltar ao automático</button></div>`;
+  }
+
+  if (!cancelada) {
+    if (ses.partes.length > 1) html += `<p class="dica">${icon('dividir')} Turma dividida nesta aula: cada grupo faz uma coisa.</p>`;
+    html += '<div class="stagger">';
+    for (const p of ses.partes) {
+      const aula = aulaPorId(p.aulaId, s.aulasCustom);
+      const cont = P.conteudoDaParte(p, t);
+      const c = CATEGORIAS[p.cat];
+      html += `<section class="parte" style="--cc:${c.cor}">
+        <div class="parte-cab">
+          ${selo(p.cat, 'selo-g')}
+          <div><small>${ses.partes.length > 1 ? 'Grupo' : 'Turma toda'}</small><b>${esc(c.nomeLongo)}</b></div>
+        </div>
+        ${ses.partes.length > 1 ? `<div class="faixas-linha">${p.niveis.map((n) => faixaChip(n, { curto: true })).join('')}</div>` : ''}
+        ${aula ? blocoAula(aula, t, data, p) : p.texto ? `<p>${esc(p.texto)}</p>` : ''}
+        ${cont.some((x) => x.linhas.length) ? `<div class="conteudo-faixas"><h4>Conteúdo por faixa</h4>${cont.map(blocoConteudoFaixa).join('')}</div>` : ''}
+      </section>`;
+    }
+    html += '</div>';
+  }
+
+  const passadoOuHoje = data <= hoje();
+  html += titulo('O que fazer') + `<div class="acoes">`;
+  if (!reg) html += `<button class="acao" data-act="trocar-cat" data-turma="${t.id}" data-data="${data}">${icon('trocar')}<span>Trocar categoria<small>ou dividir a turma</small></span></button>`;
+  if (passadoOuHoje) {
+    html += `<button class="acao acao-pri" data-act="registrar" data-turma="${t.id}" data-data="${data}">${icon('caneta')}<span>Registrar como foi<small>feita, outra coisa ou não teve</small></span></button>`;
+    if (!cancelada) {
+      html += `<button class="acao" data-act="chamada" data-turma="${t.id}" data-data="${data}">${icon('chamada')}<span>Chamada<small>opcional</small></span></button>`;
+      html += `<button class="acao" data-act="avaliar" data-turma="${t.id}" data-data="${data}">${icon('sorriso')}<span>Como as faixas foram<small>opcional</small></span></button>`;
+    }
+  } else if (!reg) {
+    html += `<button class="acao" data-act="cancelar-aula" data-turma="${t.id}" data-data="${data}">${icon('cancelar')}<span>Não vai ter<small>o resto se ajusta</small></span></button>`;
+  } else if (cancelada) {
+    html += `<button class="acao" data-act="reg-limpar" data-turma="${t.id}" data-data="${data}">${icon('zerar')}<span>Vai ter aula sim</span></button>`;
+  }
+  html += `<a class="acao" href="#/timer">${icon('relogio')}<span>Cronômetro<small>rounds e circuito</small></span></a></div>`;
+  return { titulo: 'Aula', voltar: true, aba: 'turmas', html };
+}
+
+function passos(aula) {
+  const blocos = [['Aquecimento', 'aquecimento', 'aq'], ['Parte principal', 'principal', 'pr'], ['Volta à calma', 'calma', 'vc']];
+  return `<ol class="passos">${blocos
+    .filter(([, k]) => aula[k]?.length)
+    .map(([tit, k, c]) => `<li class="passo ${c}"><h4>${tit}</h4><ul>${aula[k].map((i) => `<li>${esc(i)}</li>`).join('')}</ul></li>`)
+    .join('')}</ol>
+    ${aula.dicas?.length ? `<div class="dicas"><h4>${icon('estrela')}Dicas</h4><ul>${aula.dicas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}`;
+}
+
+function blocoAula(aula, t, data, parte) {
+  const podeTrocar = !store.turma(t.id).registros?.[data];
+  return `<div class="aula">
+    <div class="aula-tit"><h3>${esc(aula.titulo)}</h3>${podeTrocar ? `<button class="btn-ic" data-act="outra-aula" data-turma="${t.id}" data-data="${data}" data-cat="${parte.cat}" aria-label="Escolher outra aula">${icon('trocar')}</button>` : ''}</div>
+    <p class="leve">${esc(aula.resumo || '')}</p>
+    ${aula.material && aula.material !== 'Nenhum' ? `<p class="meta">${icon('aulas')}<span>${esc(aula.material)}</span></p>` : ''}
+    <details open><summary>Passo a passo ${icon('baixo', 'abre')}</summary>${passos(aula)}</details>
+  </div>`;
+}
+
+function blocoConteudoFaixa(c) {
+  if (!c.linhas.length) return '';
+  const modo = c.nivel >= NIVEL_NOMES_DECORADOS ? '<small class="modo nomes">nomes decorados</small>' : '<small class="modo demo">técnica mostrada</small>';
+  return `<div class="cf">
+    <div class="cf-cab">${faixaChip(c.nivel)} ${modo}</div>
+    ${c.linhas
+      .map((l) => `<div class="cf-linha"><b>${esc(l.rot)}</b><span>${l.itens
+        .map((it, k) => (l.poomse?.[k] && l.poomse.length === l.itens.length ? `<a href="#/poomse/${l.poomse[k]}">${esc(it)}</a>` : esc(it)))
+        .join('<i>·</i>')}${l.poomse?.length && l.poomse.length !== l.itens.length ? ` ${l.poomse.map((id) => `<a href="#/poomse/${id}">${esc(POOMSE[id]?.nome || id)}</a>`).join(' ')}` : ''}</span></div>`)
+      .join('')}
+  </div>`;
+}
+
+// ======================= BIBLIOTECA =======================
+
+function paginaBiblioteca() {
+  const filtros = [['todas', null, 'Todas'], ...TODAS_CATS.map((c) => [c, c, CATEGORIAS[c].nome]), ['minhas', null, 'Minhas']];
+  const html = `
+    <a class="btn btn-acento btn-g" href="#/nova-aula">${icon('caneta')}<span>Escrever uma aula minha</span></a>
+    <label class="busca">${icon('busca')}<input type="search" placeholder="Buscar aula..." value="${esc(ui.buscaBib)}" data-busca="bib"></label>
+    <div class="filtros">${filtros.map(([k, c, n]) => `<button class="filtro ${ui.filtroBib === k ? 'on' : ''}" ${c ? `style="--cc:${CATEGORIAS[c].cor}"` : ''} data-act="filtro-bib" data-k="${k}">${c ? selo(c) : k === 'minhas' ? icon('estrela') : icon('aulas')}<span>${esc(n)}</span></button>`).join('')}</div>
+    <div id="lista-bib" class="stagger">${listaBiblioteca()}</div>`;
+  return { titulo: 'Biblioteca de aulas', html, aba: 'biblioteca' };
+}
+
+function listaBiblioteca() {
+  const s = store.get();
+  const ocultas = s.config.aulasOcultas || [];
+  const busca = ui.buscaBib.toLowerCase();
+  let lista = [...(s.aulasCustom || []), ...AULAS];
+  if (ui.filtroBib === 'minhas') lista = s.aulasCustom || [];
+  else if (ui.filtroBib !== 'todas') lista = lista.filter((a) => a.cat === ui.filtroBib);
+  if (busca) lista = lista.filter((a) => (a.titulo + ' ' + (a.resumo || '') + ' ' + (a.principal || []).join(' ')).toLowerCase().includes(busca));
+  if (!lista.length) return vazio('aulas', 'Nada por aqui', ui.filtroBib === 'minhas' ? 'Escreva uma aula sua: o app identifica sozinho a categoria.' : 'Tente outro filtro.');
+  return lista
+    .map((a) => `<a class="card aula-card ${ocultas.includes(a.id) ? 'oculta' : ''}" style="--cc:${CATEGORIAS[a.cat].cor}" href="#/biblioteca/${encodeURIComponent(a.id)}">
+      ${selo(a.cat, 'selo-m')}
+      <span class="ac-corpo">
+        <b>${esc(a.titulo)}</b>
+        <small>${esc(a.resumo || '')}</small>
+        <span class="tags"><span class="tag" style="color:${CATEGORIAS[a.cat].cor}">${esc(CATEGORIAS[a.cat].nome)}</span>${a.custom ? '<span class="tag">minha</span>' : ''}${ocultas.includes(a.id) ? '<span class="tag">fora do sorteio</span>' : ''}</span>
+      </span>
+    </a>`)
+    .join('');
+}
+
+function paginaAula(id) {
+  const s = store.get();
+  const a = aulaPorId(id, s.aulasCustom);
+  if (!a) return { titulo: 'Aula', voltar: true, html: vazio('aulas', 'Aula não encontrada', '') };
+  const ocultas = s.config.aulasOcultas || [];
+  const c = CATEGORIAS[a.cat];
+  const html = `<section class="parte" style="--cc:${c.cor}">
+      <div class="parte-cab">${selo(a.cat, 'selo-g')}<div><small>${esc(c.nomeLongo)}</small><b class="serif">${esc(a.titulo)}</b></div></div>
+      <p class="leve">${esc(a.resumo || '')}</p>
+      ${a.descricao ? `<p>${esc(a.descricao)}</p>` : ''}
+      <div class="meta-col">
+        <span>${icon('aulas')}${esc(a.material || 'Nenhum material')}</span>
+        <span>${icon('turmas')}${a.publico?.length ? a.publico.map((p) => PUBLICOS[p]).join(', ') : 'Todas as idades'}</span>
+        <span>${icon('curriculo')}${a.niveis?.length ? a.niveis.map((n) => ({ ini: 'iniciantes', int: 'intermediários', avc: 'avançados' })[n]).join(', ') : 'Todas as faixas'}</span>
+      </div>
+      ${passos(a)}
+    </section>
+    <div class="acoes">
+      ${a.custom ? `<a class="acao" href="#/nova-aula?id=${encodeURIComponent(a.id)}">${icon('editar')}<span>Editar</span></a><button class="acao acao-perigo" data-act="excluir-aula" data-id="${a.id}">${icon('lixo')}<span>Excluir</span></button>` : ''}
+      <button class="acao" data-act="ocultar-aula" data-id="${a.id}">${icon(ocultas.includes(a.id) ? 'olho' : 'olhoFechado')}<span>${ocultas.includes(a.id) ? 'Voltar a usar no cronograma' : 'Não usar no cronograma'}</span></button>
+    </div>`;
+  return { titulo: 'Aula', voltar: true, aba: 'biblioteca', html };
+}
+
+function catRadios(nome = 'cat', marcada = null, required = false) {
+  return `<div class="cats-escolha">${TODAS_CATS.map((c) => `<label class="cat-radio" style="--cc:${CATEGORIAS[c].cor}"><input type="radio" name="${nome}" value="${c}" ${marcada === c ? 'checked' : ''} ${required ? 'required' : ''}><span>${selo(c)}${esc(CATEGORIAS[c].nome)}</span></label>`).join('')}</div>`;
+}
+
+function paginaNovaAula(id) {
+  const s = store.get();
+  const a = id ? (s.aulasCustom || []).find((x) => x.id === id) : null;
+  const html = `<form class="form card" data-form="aula" ${a ? `data-id="${a.id}"` : ''}>
+    <label>Nome da aula<input name="titulo" required value="${esc(a?.titulo || '')}" placeholder="Ex.: Circuito com raquetes e escada"></label>
+    <label>Descreva a aula do teu jeito<textarea name="descricao" rows="6" data-classificar placeholder="Ex.: aquecimento com pega-pega, depois chutes Doliõ Tchagui na raquete em duplas, e no final luta sem contato...">${esc(a?.descricao || '')}</textarea></label>
+    <div class="classif" id="classif">${a ? classifHtml(classificar(a.descricao || a.titulo, s.aprendido)) : classifHtml(null)}</div>
+    <fieldset><legend>Categoria (o app escolhe, você pode corrigir)</legend>${catRadios('cat', a?.cat)}</fieldset>
+    <label>Passo a passo <small>um por linha, opcional</small><textarea name="principal" rows="4" placeholder="Um exercício por linha">${esc((a?.principal || []).join('\n'))}</textarea></label>
+    <label>Material<input name="material" value="${esc(a?.material || '')}" placeholder="Raquetes, cones..."></label>
+    <fieldset><legend>Para quem (vazio = todos)</legend><div class="dias">${Object.entries(PUBLICOS).filter(([k]) => k !== 'misto').map(([k, n]) => `<label class="dia larga"><input type="checkbox" name="publico[]" value="${k}" ${a?.publico?.includes(k) ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div></fieldset>
+    <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar aula</span></button>
+  </form>`;
+  return {
+    titulo: a ? 'Editar aula' : 'Nova aula', voltar: true, aba: 'biblioteca', html,
+    depois: () => {
+      const ta = document.querySelector('[data-classificar]');
+      if (ta && !a) atualizarClassificacao(ta, true);
+    },
+  };
+}
+
+function atualizarClassificacao(ta, primeira = false) {
+  const form = ta.closest('form');
+  const tit = form.elements.titulo?.value || '';
+  const box = document.getElementById('classif');
+  if (!box) return;
+  if (!(tit + ta.value).trim()) {
+    pintarClassif(box, null);
+    return;
+  }
+  const r = classificar(tit + ' ' + ta.value, store.get().aprendido);
+  pintarClassif(box, r);
+  if (r.cat && (!form.dataset.catManual || primeira)) {
+    const radio = form.querySelector(`input[name="cat"][value="${r.cat}"]`);
+    if (radio) radio.checked = true;
+  }
+}
+
+// ======================= CURRÍCULO =======================
+
+function paginaCurriculo() {
+  const html = `
+    <section class="regra-exame">
+      <div><span class="modo demo">técnica mostrada</span><b>Branca a laranja</b><small>10º ao 7º gub: o examinador pode mostrar a técnica.</small></div>
+      <div><span class="modo nomes">nomes decorados</span><b>Verde claro em diante</b><small>6º gub para cima: decorar os nomes. Exame de chutes, poom-se, quebramento e luta.</small></div>
+    </section>
+    <a class="card card-link linha-ic" href="#/dicionario">${icon('dicionario')}<span><b>Dicionário coreano</b><small>Termos, contagem, juramento</small></span>${icon('seta')}</a>
+    <div class="lista-faixas stagger">${FAIXAS.map((f) => `<a class="faixa-linha" href="#/curriculo/${f.nivel}">
+      ${faixaSvg(f.nivel, { cls: 'fl-svg' })}
+      <span class="fl-nome"><b>${esc(f.nome)}</b><small>${esc(f.gub)}</small></span>
+      <span class="modo ${modoExame(f.nivel) === 'nomes' ? 'nomes' : 'demo'}">${modoExame(f.nivel) === 'nomes' ? 'nomes' : 'mostrada'}</span>
+      ${icon('seta')}
+    </a>`).join('')}</div>
+    <p class="dica">Currículo do PDF do Mestre Carlos Pohlmann / Mestre Teilor Lucas, na ordem de faixas da CBTKD.</p>`;
+  return { titulo: 'Currículo', html, aba: 'curriculo' };
+}
+
+function paginaFaixa(nivel, dan) {
+  const f = FAIXAS[nivel];
+  if (!f) return { titulo: 'Faixa', voltar: true, html: '' };
+  const c = curriculoDe(nivel, dan);
+  let html = `<div class="faixa-banner ${nivel === 0 ? 'branca' : ''}" style="--fc:${f.cor};--ft:${f.texto}">
+      <div><b>${esc(f.nome)}</b><span>${esc(f.gub)}</span></div>
+      ${faixaSvg(nivel, { cls: 'fb-no', dan: nivel === 10 ? (dan >= 2 ? 2 : 1) : null })}
+    </div>`;
+  if (nivel === 10) html += `<nav class="segmentos"><a href="#/curriculo/10?dan=1" class="${dan < 2 ? 'on' : ''}">Rumo ao 2º Dan</a><a href="#/curriculo/10?dan=2" class="${dan >= 2 ? 'on' : ''}">Rumo ao 3º Dan</a></nav>`;
+  html += `<div class="aviso-linha ${modoExame(nivel) === 'nomes' ? 'modo-nomes' : 'modo-demo'}">${icon(modoExame(nivel) === 'nomes' ? 'dicionario' : 'olho')}<span>${modoExame(nivel) === 'nomes'
+    ? '<b>Nomes decorados.</b> O examinador fala o nome e o aluno executa. Cobra chutes, poom-se, quebramento e luta, sem nomes de técnicas de mão.'
+    : '<b>Técnica mostrada.</b> No exame o examinador pode demonstrar a técnica e o aluno repete.'}</span></div>`;
+  html += '<div class="stagger">';
+  for (const [sec, dados] of Object.entries(c)) {
+    const meta = SECOES[sec];
+    if (!meta) continue;
+    const ref = dados.exame === false;
+    const cor = CATEGORIAS[meta.cat]?.cor || 'var(--tinta)';
+    html += `<section class="card secao ${ref ? 'ref' : ''}" style="--cc:${cor}">
+      <h3>${esc(meta.titulo)} ${ref ? '<span class="tag">referência</span>' : ''}</h3>
+      ${dados.nota ? `<p class="leve">${esc(dados.nota)}</p>` : ''}
+      <ul>${dados.itens.map((it, k) => `<li>${sec === 'poomse' && dados.poomseIds?.[k] && dados.poomseIds.length === dados.itens.length ? `<a href="#/poomse/${dados.poomseIds[k]}">${esc(it)} ${icon('seta')}</a>` : esc(it)}</li>`).join('')}</ul>
+      ${sec === 'poomse' && dados.poomseIds?.length && dados.poomseIds.length !== dados.itens.length ? `<div class="links-poomse">${dados.poomseIds.map((id) => `<a class="link-poomse" href="#/poomse/${id}">${esc(POOMSE[id]?.nome)}</a>`).join('')}</div>` : ''}
+      ${sec === 'poomse' && dados.extra?.length ? `<p><b>Poom-se extra:</b> ${dados.extra.map(esc).join(', ')}</p>${dados.extraIds?.length ? `<div class="links-poomse">${dados.extraIds.map((id) => `<a class="link-poomse" href="#/poomse/${id}">${esc(POOMSE[id]?.nome)}</a>`).join('')}</div>` : ''}` : ''}
+    </section>`;
+  }
+  html += '</div>';
+  return { titulo: f.nome, voltar: true, aba: 'curriculo', html };
+}
+
+function paginaPoomse(id) {
+  const p = POOMSE[id];
+  if (!p) return { titulo: 'Poom-se', voltar: true, html: vazio('curriculo', 'Poom-se não encontrado', '') };
+  const blocos = [];
+  for (let i = 0; i < p.mov.length; i += 5) blocos.push(p.mov.slice(i, i + 5));
+  const html = `<blockquote class="citacao">${esc(p.significado)}</blockquote>
+    <div class="aviso-linha">${icon('pessoa')}<span><b>Jumbi</b>${esc(p.jumbi)}</span></div>
+    <div class="stagger">${blocos
+      .map((b, k) => `<section class="card bloco">
+        <h3>Bloco ${k + 1} <small>movimentos ${esc(b[0].n)} a ${esc(b[b.length - 1].n)}</small></h3>
+        <ol class="movs">${b.map((m) => `<li><span class="mov-n"><span>${esc(m.n)}</span></span><span class="mov-t">${esc(m.t)}</span>${m.k ? '<span class="kihap" title="Kihap">기합</span>' : ''}</li>`).join('')}</ol>
+      </section>`)
+      .join('')}</div>
+    <div class="aviso-linha">${icon('check')}<span><b>Final</b>${esc(p.fim)}</span></div>
+    <p class="dica">Ensine em blocos: 1, depois 1-2, depois 1-2-3 (dica do próprio currículo). “Orun” = direita, “Uen” = esquerda.</p>`;
+  return { titulo: p.nome, voltar: true, aba: 'curriculo', html };
+}
+
+function paginaDicionario() {
+  const html = `
+    <label class="busca">${icon('busca')}<input type="search" placeholder="Buscar termo (ex.: doliõ, base, chute)..." value="${esc(ui.buscaDic)}" data-busca="dic"></label>
+    <div id="lista-dic">${listaDicionario()}</div>
+    <section class="card"><h3>Contagem</h3><table class="tabela"><tr><th></th><th>Contar</th><th>Poom-se</th></tr>${CONTAGEM.map(([n, a, b]) => `<tr><td class="serif">${n}</td><td>${a}</td><td>${b}</td></tr>`).join('')}</table></section>
+    <section class="card"><h3>Espírito do Taekwondo</h3><ol class="lista-num">${ESPIRITO.map((e) => `<li>${e}</li>`).join('')}</ol>
+    <h3>Juramento</h3><ol class="lista-num">${JURAMENTO.map((e) => `<li>${e}</li>`).join('')}</ol></section>`;
+  return { titulo: 'Dicionário', voltar: true, aba: 'curriculo', html };
+}
+
+function listaDicionario() {
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const q = norm(ui.buscaDic);
+  const itens = GLOSSARIO.filter((g) => !q || norm(g.t + ' ' + g.r + ' ' + g.s).includes(q));
+  if (!itens.length) return vazio('busca', 'Nada encontrado', 'Tente escrever de outro jeito.');
+  const grupos = {};
+  itens.forEach((g) => (grupos[g.g] ||= []).push(g));
+  return Object.entries(grupos)
+    .map(([nome, lista]) => `<section class="card"><h3>${esc(nome)}</h3><dl class="dic">${lista
+      .map((g) => `<div><dt>${esc(g.t)} ${g.ok === false ? '<span class="tag aviso">confere</span>' : ''}</dt><dd><i>${esc(g.r)}</i>${esc(g.s)}</dd></div>`)
+      .join('')}</dl></section>`)
+    .join('');
+}
+
+// ======================= MAIS =======================
+
+function paginaMais() {
+  const itens = [
+    ['#/painel', 'grafico', 'Painel de alunos', 'Faixas por escola e turma', '#1f4e8c'],
+    ['#/exames', 'medalha', 'Exames de faixa', 'Datas de julho e dezembro', '#c23a2c'],
+    ['#/folgas', 'sol', 'Feriados e férias', 'Dias sem aula', '#d4742a'],
+    ['#/timer', 'relogio', 'Cronômetro', 'Rounds, circuito, tabata', '#2f7a63'],
+    ['#/backup', 'backup', 'Backup', 'Salvar e restaurar', '#6a3d7a'],
+    ['#/sobre', 'info', 'Sobre e fontes', 'De onde vieram as aulas', '#8a6a1c'],
+  ];
+  const html = `${instalar ? `<button class="card instalar" data-act="instalar">${icon('instalar')}<span><b>Instalar o app no celular</b><small>Ícone na tela inicial, funciona sem internet.</small></span>${icon('seta')}</button>` : ''}
+    <div class="menu stagger">${itens.map(([h, ic, t, d, cor]) => `<a href="${h}" class="menu-item" style="--cc:${cor}"><span class="mi-ic">${icon(ic)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
+  return { titulo: 'Mais', html, aba: 'mais' };
+}
+
+function paginaPainel() {
+  const s = store.get();
+  const todos = s.alunos.map((a) => a.nivel);
+  let html = `<section class="card total">
+    <div class="total-num"><b data-conta="${s.alunos.length}">${s.alunos.length}</b><span>${s.alunos.length === 1 ? 'aluno' : 'alunos'}<small>${plural(s.escolas.length, 'escola', 'escolas')} · ${plural(s.turmas.length, 'turma', 'turmas')}</small></span></div>
+    ${barraFaixas(todos)}${legendaFaixas(todos)}
+  </section>`;
+  const porFaixa = FAIXAS.map((f) => ({ f, n: todos.filter((x) => x === f.nivel).length })).filter((x) => x.n);
+  if (porFaixa.length) {
+    const max = Math.max(...porFaixa.map((x) => x.n));
+    html += titulo('Por faixa') + `<div class="card stagger">${porFaixa.map(({ f, n }) => `<div class="hbar"><span class="hb-nome">${faixaSvg(f.nivel)}${esc(f.nome)}</span><span class="hb-barra"><span class="${f.nivel === 0 ? 'seg-branca' : ''}" style="--w:${(n / max) * 100}%;--fc:${f.cor}"></span></span><b>${n}</b></div>`).join('')}</div>`;
+  }
+  html += titulo('Por escola');
+  for (const e of s.escolas) {
+    const turmas = store.turmasDaEscola(e.id);
+    const als = s.alunos.filter((a) => turmas.some((t) => t.id === a.turmaId));
+    html += `<section class="card"><h3 class="linha-entre"><span>${esc(e.nome)}</span><small>${plural(als.length, 'aluno', 'alunos')}</small></h3>${barraFaixas(als.map((a) => a.nivel))}
+      ${turmas.map((t) => {
+        const ta = store.alunosDaTurma(t.id);
+        const media = ta.length ? Math.round(ta.reduce((x, a) => x + a.nivel, 0) / ta.length) : null;
+        return `<a class="painel-turma" href="#/turma/${t.id}?aba=alunos"><span class="linha-entre"><b>${esc(t.nome)}</b><small>${plural(ta.length, 'aluno', 'alunos')}${media !== null ? ` · média ${esc(FAIXAS[media].nome)}` : ''}</small></span>${barraFaixas(ta.map((a) => a.nivel))}</a>`;
+      }).join('')}</section>`;
+  }
+  return { titulo: 'Painel de alunos', voltar: true, aba: 'mais', html };
+}
+
+function paginaExames() {
+  const lista = store.examesOrdenados();
+  const h = hoje();
+  const html = `<p class="dica">O cronograma de cada turma vai até o próximo exame. Ajuste as datas provisórias quando souber o dia certo.</p>
+    <div class="stagger">${lista.map((e) => {
+      const d = paraData(e.data);
+      return `<div class="card exame ${e.data < h ? 'passado' : ''}">
+      <span class="ex-data"><b>${e.data.slice(8)}</b><small>${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}</small></span>
+      <span class="ex-info"><b>${esc(e.nome)}</b><small>${e.data >= h ? `faltam ${diffDias(h, e.data)} dias` : 'já passou'}${e.provisoria ? ' · <em class="tag-aviso">provisória</em>' : ''}</small></span>
+      <button class="btn-ic" data-act="editar-exame" data-id="${e.id}" aria-label="Editar">${icon('editar')}</button>
+    </div>`;
+    }).join('')}</div>
+    <button class="btn btn-acento btn-g" data-act="editar-exame">${icon('add')}<span>Novo exame</span></button>`;
+  return { titulo: 'Exames de faixa', voltar: true, aba: 'mais', html };
+}
+
+function paginaFolgas() {
+  const s = store.get();
+  const ano = Number(hoje().slice(0, 4));
+  const cfg = { nacionais: s.config.feriadosNacionais, rs: s.config.feriadosRS };
+  const fer = [...feriadosDoAno(ano, cfg), ...feriadosDoAno(ano + 1, cfg)].filter((f) => f.data >= hoje());
+  const html = `
+    <div class="card">
+      <label class="switch"><input type="checkbox" data-act="cfg-toggle" data-k="feriadosNacionais" ${s.config.feriadosNacionais ? 'checked' : ''}><span class="sw"></span><span>Pular feriados nacionais</span></label>
+      <label class="switch"><input type="checkbox" data-act="cfg-toggle" data-k="feriadosRS" ${s.config.feriadosRS ? 'checked' : ''}><span class="sw"></span><span>Pular 20 de setembro (RS)</span></label>
+    </div>
+    ${titulo('Férias e dias sem aula')}
+    <div class="stagger">${s.folgas.length ? [...s.folgas].sort((a, b) => a.de.localeCompare(b.de)).map((f) => `<div class="card exame">
+      <span class="ex-ic">${icon('sol')}</span>
+      <span class="ex-info"><b>${esc(f.motivo || 'Sem aula')}</b><small>${f.ate && f.ate !== f.de ? `${formatar(f.de)} até ${formatar(f.ate, { ano: true })}` : formatar(f.de, { ano: true })} · ${f.escolaId ? 'só ' + esc(store.escola(f.escolaId)?.nome || '') : 'todas as escolas'}${f.provisoria ? ' · <em class="tag-aviso">provisória</em>' : ''}</small></span>
+      <button class="btn-ic" data-act="editar-folga" data-id="${f.id}" aria-label="Editar">${icon('editar')}</button>
+    </div>`).join('') : '<p class="leve">Nenhuma.</p>'}</div>
+    <button class="btn btn-acento btn-g" data-act="editar-folga">${icon('add')}<span>Dia ou período sem aula</span></button>
+    <details class="card"><summary>Próximos feriados (${fer.length}) ${icon('baixo', 'abre')}</summary><ul class="feriados">${fer.map((f) => `<li><b>${formatarCurto(f.data)}</b><span>${esc(f.nome)}</span></li>`).join('')}</ul></details>`;
+  return { titulo: 'Feriados e férias', voltar: true, aba: 'mais', html };
+}
+
+function paginaTimer() {
+  return { titulo: 'Cronômetro', voltar: true, aba: 'mais', html: timer.telaTimer(ui.timerCfg) };
+}
+
+function paginaBackup() {
+  const s = store.get();
+  const html = `<div class="card explica">${icon('info')}<p>Os dados ficam guardados <b>só neste celular</b>. Faça um backup de vez em quando e antes de trocar de celular. O arquivo pode ir para o teu e-mail ou Drive.</p></div>
+    <div class="acoes">
+      <button class="acao acao-pri" data-act="exportar">${icon('baixar')}<span>Salvar backup<small>gera um arquivo .json</small></span></button>
+      <label class="acao">${icon('subir')}<span>Restaurar de um backup<small>escolher o arquivo</small></span><input type="file" accept=".json,application/json" id="arquivo-import" hidden></label>
+    </div>
+    <p class="leve">Última alteração: ${s.atualizadoEm ? new Date(s.atualizadoEm).toLocaleString('pt-BR') : '—'}</p>
+    <button class="btn btn-perigo btn-g" data-act="apagar-tudo">${icon('lixo')}<span>Apagar todos os dados</span></button>`;
+  return { titulo: 'Backup', voltar: true, aba: 'mais', html };
+}
+
+function paginaSobre() {
+  const fontes = [
+    ['World Taekwondo: Olympic Solidarity Coaching Material 2025', 'https://www.worldtaekwondo.org/att_file_up/development/2025/2025%20Olympic%20Solidarity%20Training%20Programme%20(Coaching%20Material).pdf'],
+    ['Taekwondo Nation: footwork drills', 'https://www.taekwondonation.com/taekwondo-footwork-drills-move-faster-in-sparring/'],
+    ['Taekwondo Nation: alongamento dinâmico x estático', 'https://www.taekwondonation.com/taekwondo-flexibility-dynamic-vs-static-stretching/'],
+    ['Turtle Press: step sparring (Sang H. Kim)', 'https://turtlepress.com/training/what-is-taekwondo-step-sparring'],
+    ['FETESP: recreação e ludicidade no Taekwondo infantil', 'https://fetesp.com.br/wp-content/uploads/2024/03/ANA-PAULA-DE-OLIVEIRA.-Recreacao-e-ludicidade-aplicadas-nas-aulas-de-Taekwondo-Infantil.-241202.pdf'],
+    ['EFDeportes: o taekwondo na educação infantil', 'https://efdeportes.com/efd167/o-taekwondo-na-educacao-infantil.htm'],
+    ['Livro “Taekwondo Kids” (EDUCS)', 'https://www.ucs.br/educs/arquivo/ebook/taekwondo-kids-taekwondo-ludico-e-atrativo-para-criancas-6606/'],
+    ['MartialTalk: ensinar poom-se para grupos de crianças', 'https://www.martialtalk.com/threads/teaching-poomsae-to-groups-of-children.103914/'],
+  ];
+  const html = `<section class="hero hero-mini"><div class="hero-deco">${TAEGUK}</div><p class="hero-sauda">Cronograma TKD</p><p class="hero-linha">Planejamento de aulas de Taekwondo por escola e turma, até os exames de faixa.</p></section>
+    <div class="card"><p>Currículo: PDF do Mestre Carlos Pohlmann (5º Dan) / Mestre Teilor Lucas. Faixas na ordem da CBTKD.</p><p class="leve">Funciona sem internet. Nada sai do teu celular.</p></div>
+    <section class="card"><h3>Pesquisa usada nas aulas prontas</h3><ul class="fontes">${fontes.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></section>`;
+  return { titulo: 'Sobre', voltar: true, aba: 'mais', html };
+}
+
+// ======================= FOLHAS (modais) =======================
+
+function modalEscola(e) {
+  return abrirModal(`<h3>${e ? 'Editar escola' : 'Nova escola'}</h3>
+    <form class="form" data-form="escola" ${e ? `data-id="${e.id}"` : ''}>
+      <label>Nome da escola<input name="nome" required autofocus value="${esc(e?.nome || '')}" placeholder="Ex.: Escola Estadual X"></label>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>
+    ${e ? `<button class="btn btn-perigo btn-g" data-act="excluir-escola" data-id="${e.id}">${icon('lixo')}<span>Excluir escola</span></button>` : ''}`);
+}
+
+function modalTurma(escolaId) {
+  abrirModal(`<h3>Nova turma</h3><form class="form" data-form="turma">${camposTurma({ escolaId })}<button class="btn btn-acento btn-g">${icon('check')}<span>Criar turma</span></button></form>`);
+}
+
+function modalAluno(a, turmaId) {
+  const s = store.get();
+  const nivel = a?.nivel ?? 0;
+  const itens = checkItensDe(nivel, a?.dan || 1);
+  abrirModal(`<div class="modal-cab">${faixaSvg(nivel, { dan: a?.dan, cls: 'mc-faixa' })}<h3>${a ? esc(a.nome) : 'Novo aluno'}</h3></div>
+    <form class="form" data-form="aluno" ${a ? `data-id="${a.id}"` : ''} data-turma="${turmaId || a?.turmaId}">
+      <label>Nome<input name="nome" required ${a ? '' : 'autofocus'} value="${esc(a?.nome || '')}"></label>
+      <div class="duas">
+        <label>Faixa<select name="nivel" data-act-change="nivel-aluno">${FAIXAS.map((f) => `<option value="${f.nivel}" ${f.nivel === nivel ? 'selected' : ''}>${esc(f.nome)} (${f.gub})</option>`).join('')}</select></label>
+        <label class="campo-dan" ${nivel === 10 ? '' : 'hidden'}>Dan<input type="number" name="dan" min="1" max="9" value="${a?.dan || 1}"></label>
+      </div>
+      <label>Turma<select name="turmaId">${s.turmas.map((t) => `<option value="${t.id}" ${t.id === (a?.turmaId || turmaId) ? 'selected' : ''}>${esc(store.escola(t.escolaId)?.nome || '')} · ${esc(t.nome)}</option>`).join('')}</select></label>
+      <label>Data de nascimento <small>opcional</small><input type="date" name="nascimento" value="${esc(a?.nascimento || '')}"></label>
+      ${a ? `<fieldset><legend>Checklist do exame · ${esc(FAIXAS[nivel].nome)}</legend>
+        ${itens.map((k) => `<div class="tri"><span>${esc(CHECK_ITENS[k])}</span><span class="tri-op">
+          ${[['0', 'Ainda não'], ['1', 'Quase'], ['2', 'Domina']].map(([v, t]) => `<label><input type="radio" name="ck_${k}" value="${v}" ${String(a.check?.[k] ?? '') === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+        </span></div>`).join('')}
+      </fieldset>` : ''}
+      <label>Observações<textarea name="obs" rows="2">${esc(a?.obs || '')}</textarea></label>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>
+    ${a ? `<div class="linha-botoes">${a.nivel < 10 ? `<button class="btn" data-act="promover-um" data-id="${a.id}">${icon('promover')}<span>Passou de faixa</span></button>` : ''}<button class="btn btn-perigo" data-act="excluir-aluno" data-id="${a.id}">${icon('lixo')}<span>Excluir</span></button></div>
+    ${a.historico?.length ? `<p class="leve">Histórico: ${a.historico.map((h) => `${formatarCurto(h.data)}/${h.data.slice(2, 4)} ${FAIXAS[h.para].nome}`).join(' · ')}</p>` : ''}` : ''}`);
+}
+
+function modalTrocarCat(t, data) {
+  const ses = P.sessaoEm(t, data);
+  const niveis = [...new Set(store.alunosDaTurma(t.id).map((a) => a.nivel))].sort((a, b) => a - b);
+  const catSel = (nome, vazio_) => `<select name="${nome}">${vazio_ ? `<option value="">${vazio_}</option>` : ''}${TODAS_CATS.map((c) => `<option value="${c}">${esc(CATEGORIAS[c].nomeLongo)}</option>`).join('')}</select>`;
+  abrirModal(`<h3>Aula de ${formatar(data)}</h3>
+    <p class="leve">Que tipo de aula você quer? O resto do cronograma se reorganiza sozinho para continuar equilibrado.</p>
+    <div class="grade-cats">${TODAS_CATS.map((c, i) => `<button class="cat-btn ${ses?.partes?.length === 1 && ses.partes[0].cat === c ? 'atual' : ''}" style="--cc:${CATEGORIAS[c].cor};--i:${i}" data-act="set-cat" data-turma="${t.id}" data-data="${data}" data-cat="${c}">${selo(c, 'selo-g')}<b>${esc(CATEGORIAS[c].nome)}</b><small>${esc(CATEGORIAS[c].dica)}</small></button>`).join('')}</div>
+    ${niveis.length > 1 ? `<details class="dividir"><summary>${icon('dividir')}<span>Dividir a turma nesta aula</span>${icon('baixo', 'abre')}</summary>
+      <form class="form" data-form="dividir" data-turma="${t.id}" data-data="${data}">
+        <p class="leve">Escolha as faixas que vão fazer outra coisa. As outras seguem o plano.</p>
+        <div class="dias">${niveis.map((n) => `<label class="dia larga"><input type="checkbox" name="niveis[]" value="${n}"><span>${faixaPonto(n)}${esc(FAIXAS[n].nome)}</span></label>`).join('')}</div>
+        <label>Essas faixas fazem${catSel('cat')}</label>
+        <label>E o resto da turma faz${catSel('catResto', 'o que o app escolher')}</label>
+        <button class="btn btn-acento btn-g">${icon('dividir')}<span>Dividir</span></button>
+      </form></details>` : ''}
+    ${t.overrides?.[data] ? `<button class="btn btn-link" data-act="auto" data-turma="${t.id}" data-data="${data}">${icon('zerar')}<span>Voltar ao automático</span></button>` : ''}`);
+}
+
+function modalOutraAula(t, data, cat) {
+  const ses = P.sessaoEm(t, data);
+  const atual = ses?.partes?.find((p) => p.cat === cat)?.aulaId;
+  const lista = P.aulasDisponiveis().filter((a) => a.cat === cat);
+  abrirModal(`<h3>Outra aula de ${esc(CATEGORIAS[cat].nomeLongo)}</h3>
+    <div class="lista-aulas">${lista.map((a) => `<button class="card aula-card ${a.id === atual ? 'atual' : ''}" style="--cc:${CATEGORIAS[cat].cor}" data-act="set-aula" data-turma="${t.id}" data-data="${data}" data-cat="${cat}" data-id="${a.id}">${selo(cat, 'selo-m')}<span class="ac-corpo"><b>${esc(a.titulo)}</b><small>${esc(a.resumo || '')}</small></span>${a.id === atual ? icon('check') : ''}</button>`).join('')}</div>`);
+}
+
+function garantirRegistro(t, data, status = 'feita') {
+  if (t.registros[data]) return t.registros[data];
+  const ses = P.sessaoEm(t, data);
+  t.registros[data] = { status, partes: (ses?.partes || []).map(({ niveis, cat, aulaId }) => ({ niveis, cat, aulaId })) };
+  delete t.overrides[data];
+  return t.registros[data];
+}
+
+function modalRegistrar(t, data) {
+  abrirModal(`<h3>Como foi a aula de ${formatar(data)}?</h3>
+    <div class="acoes">
+      <button class="acao acao-ok" data-act="reg-status" data-turma="${t.id}" data-data="${data}" data-v="feita">${icon('check')}<span>Foi como planejado</span></button>
+      <button class="acao" data-act="reg-outra" data-turma="${t.id}" data-data="${data}">${icon('caneta')}<span>Fiz outra coisa<small>escreve do teu jeito</small></span></button>
+      <button class="acao" data-act="reg-status" data-turma="${t.id}" data-data="${data}" data-v="nao_teve">${icon('x')}<span>Não teve aula</span></button>
+    </div>
+    ${t.registros[data] ? `<button class="btn btn-link" data-act="reg-limpar" data-turma="${t.id}" data-data="${data}">${icon('zerar')}<span>Apagar registro (voltar ao plano)</span></button>` : ''}`);
+}
+
+function modalOutraCoisa(t, data) {
+  const reg = t.registros[data];
+  abrirModal(`<h3>O que você fez?</h3>
+    <form class="form" data-form="reg-outra" data-turma="${t.id}" data-data="${data}">
+      <textarea name="texto" rows="4" required autofocus data-classificar-reg placeholder="Ex.: fizemos circuito com cones e depois alongamento">${esc(reg?.texto || '')}</textarea>
+      <div class="classif" id="classif-reg">${classifHtml(null, 'Escreva que eu identifico a categoria.')}</div>
+      ${catRadios('cat', null, true)}
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>`);
+}
+
+function modalChamada(t, data) {
+  const als = store.alunosDaTurma(t.id);
+  if (!als.length) return toast('Cadastre os alunos da turma primeiro.');
+  const reg = t.registros[data];
+  const pres = Array.isArray(reg?.presentes) ? reg.presentes : null;
+  abrirModal(`<h3>Chamada · ${formatarCurto(data)}</h3>
+    <form class="form" data-form="chamada" data-turma="${t.id}" data-data="${data}">
+      <div class="linha-botoes"><button type="button" class="btn btn-link" data-act="marcar-todos" data-v="1">${icon('check')}<span>Todos</span></button><button type="button" class="btn btn-link" data-act="marcar-todos" data-v="0">${icon('x')}<span>Ninguém</span></button></div>
+      <div class="lista-check">${als.map((a) => `<label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}" ${!pres || pres.includes(a.id) ? 'checked' : ''}><span class="caixa">${icon('check')}</span>${faixaSvg(a.nivel)}<span>${esc(a.nome)}</span></label>`).join('')}</div>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar chamada</span></button>
+    </form>`);
+}
+
+function modalAvaliar(t, data) {
+  const ses = P.sessaoEm(t, data);
+  const niveis = [...new Set((ses?.partes || []).flatMap((p) => p.niveis))].sort((a, b) => a - b);
+  if (!niveis.length) return toast('Cadastre os alunos da turma primeiro.');
+  const av = t.registros[data]?.avaliacao || {};
+  abrirModal(`<h3>Como as faixas foram?</h3>
+    <p class="leve">Opcional. Se algumas faixas forem mal, o app reforça aquilo nas próximas aulas.</p>
+    <form class="form" data-form="avaliar" data-turma="${t.id}" data-data="${data}">
+      ${niveis.map((n) => {
+        const parte = ses.partes.find((p) => p.niveis.includes(n));
+        return `<div class="tri"><span>${faixaChip(n, { curto: true })}${selo(parte.cat)}</span><span class="tri-op rostos">
+          ${[['1', 'Fraco'], ['2', 'Ok'], ['3', 'Bem']].map(([v, e]) => `<label class="r${v}"><input type="radio" name="n_${n}" value="${v}" ${String(av[n] || '') === v ? 'checked' : ''}><span>${rosto(Number(v))}<small>${e}</small></span></label>`).join('')}
+        </span></div>`;
+      }).join('')}
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>`);
+}
+
+function modalFoco(t, preset = {}) {
+  const niveis = [...new Set(store.alunosDaTurma(t.id).map((a) => a.nivel))].sort((a, b) => a - b);
+  abrirModal(`<h3>Novo foco</h3>
+    <form class="form" data-form="foco" data-turma="${t.id}">
+      <fieldset><legend>Quais faixas precisam de reforço?</legend>
+        <div class="dias">${niveis.map((n) => `<label class="dia larga"><input type="checkbox" name="niveis[]" value="${n}" ${preset.nivel === n ? 'checked' : ''}><span>${faixaPonto(n)}${esc(FAIXAS[n].nome)}</span></label>`).join('')}</div>
+      </fieldset>
+      <fieldset><legend>Em quê?</legend><div class="cats-escolha">${CATS_ROTACAO.map((c) => `<label class="cat-radio" style="--cc:${CATEGORIAS[c].cor}"><input type="radio" name="cat" value="${c}" ${(preset.cat || 'tecnica') === c ? 'checked' : ''}><span>${selo(c)}${esc(CATEGORIAS[c].nome)}</span></label>`).join('')}</div></fieldset>
+      <label>Intensidade<select name="intensidade"><option value="leve">Leve: mais vezes que o normal</option><option value="forte">Forte: praticamente uma aula sim, outra não</option></select></label>
+      <label>Até quando<input type="date" name="ate" value=""><small>Vazio = até o próximo exame.</small></label>
+      <button class="btn btn-acento btn-g">${icon('alvo')}<span>Criar foco</span></button>
+    </form>`);
+}
+
+function modalExame(e) {
+  abrirModal(`<h3>${e ? 'Editar exame' : 'Novo exame'}</h3>
+    <form class="form" data-form="exame" ${e ? `data-id="${e.id}"` : ''}>
+      <label>Nome<input name="nome" required value="${esc(e?.nome || 'Exame de faixa')}"></label>
+      <label>Data<input type="date" name="data" required value="${esc(e?.data || '')}"></label>
+      <label class="switch"><input type="checkbox" name="provisoria" ${e?.provisoria ? 'checked' : ''}><span class="sw"></span><span>Data ainda provisória</span></label>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>
+    ${e ? `<button class="btn btn-perigo btn-g" data-act="excluir-exame" data-id="${e.id}">${icon('lixo')}<span>Excluir exame</span></button>` : ''}`);
+}
+
+function modalFolga(f) {
+  const s = store.get();
+  abrirModal(`<h3>${f ? 'Editar' : 'Novo'} período sem aula</h3>
+    <form class="form" data-form="folga" ${f ? `data-id="${f.id}"` : ''}>
+      <label>Motivo<input name="motivo" required value="${esc(f?.motivo || '')}" placeholder="Ex.: Conselho de classe, férias, evento"></label>
+      <div class="duas"><label>De<input type="date" name="de" required value="${esc(f?.de || '')}"></label><label>Até <small>opcional</small><input type="date" name="ate" value="${esc(f?.ate || '')}"></label></div>
+      <label>Escola<select name="escolaId"><option value="">Todas as escolas</option>${s.escolas.map((e) => `<option value="${e.id}" ${f?.escolaId === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></label>
+      <label class="switch"><input type="checkbox" name="provisoria" ${f?.provisoria ? 'checked' : ''}><span class="sw"></span><span>Datas provisórias</span></label>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>
+    ${f ? `<button class="btn btn-perigo btn-g" data-act="excluir-folga" data-id="${f.id}">${icon('lixo')}<span>Excluir</span></button>` : ''}`);
+}
+
+function modalPromover(t) {
+  const als = store.alunosDaTurma(t.id).filter((a) => a.nivel < 10);
+  abrirModal(`<h3>Pós-exame</h3><p class="leve">Marque quem passou de faixa. Cada um sobe uma faixa e o checklist zera.</p>
+    <form class="form" data-form="promover" data-turma="${t.id}">
+      <div class="lista-check">${als.map((a) => `<label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}"><span class="caixa">${icon('check')}</span><span class="promo">${faixaSvg(a.nivel)}${icon('seta')}${faixaSvg(a.nivel + 1)}</span><span>${esc(a.nome)}</span></label>`).join('')}</div>
+      <button class="btn btn-acento btn-g">${icon('promover')}<span>Promover selecionados</span></button>
+    </form>`);
+}
+
+function modalVariosAlunos(t) {
+  abrirModal(`<h3>Adicionar vários alunos</h3>
+    <form class="form" data-form="varios" data-turma="${t.id}">
+      <label>Faixa de todos<select name="nivel">${FAIXAS.map((f) => `<option value="${f.nivel}">${esc(f.nome)}</option>`).join('')}</select></label>
+      <label>Um nome por linha<textarea name="nomes" rows="8" required autofocus placeholder="Ana\nBruno\nCarla"></textarea></label>
+      <button class="btn btn-acento btn-g">${icon('add')}<span>Adicionar</span></button>
+    </form>`);
+}
+
+// ======================= AÇÕES (toques) =======================
+
+const ACOES = {
+  voltar: () => (pilha.length > 1 ? history.back() : (location.hash = '#/')),
+  ir: (el) => (location.hash = el.dataset.h),
+  'fechar-modal': () => fecharModal(),
+  instalar: async () => {
+    if (!instalar) return;
+    instalar.prompt();
+    await instalar.userChoice.catch(() => {});
+    instalar = null;
+    render();
+  },
+  'nova-escola': () => modalEscola(),
+  'editar-escola': (el) => modalEscola(store.escola(el.dataset.id)),
+  'excluir-escola': async (el) => {
+    const e = store.escola(el.dataset.id);
+    const turmas = store.turmasDaEscola(e.id);
+    if (!(await confirmar(`Excluir "${e.nome}"${turmas.length ? ` e as ${turmas.length} turmas e alunos dela` : ''}? Não dá para desfazer.`, 'Excluir', true))) return;
+    store.mudar((s) => {
+      const ids = turmas.map((t) => t.id);
+      s.alunos = s.alunos.filter((a) => !ids.includes(a.turmaId));
+      s.turmas = s.turmas.filter((t) => t.escolaId !== e.id);
+      s.escolas = s.escolas.filter((x) => x.id !== e.id);
+    });
+    fecharModal();
+    toast('Escola excluída');
+  },
+  'nova-turma': (el) => modalTurma(el.dataset.escola),
+  'excluir-turma': async (el) => {
+    const t = store.turma(el.dataset.id);
+    if (!(await confirmar(`Excluir a turma "${t.nome}" e os alunos dela?`, 'Excluir', true))) return;
+    store.mudar((s) => {
+      s.alunos = s.alunos.filter((a) => a.turmaId !== t.id);
+      s.turmas = s.turmas.filter((x) => x.id !== t.id);
+    });
+    location.hash = '#/turmas';
+    toast('Turma excluída');
+  },
+  ciclo: (el) => {
+    ui.ciclo[el.dataset.turma] = Number(el.dataset.i);
+    render();
+  },
+  passadas: (el) => {
+    ui.passadas[el.dataset.turma] = !ui.passadas[el.dataset.turma];
+    render();
+  },
+  'novo-aluno': (el) => modalAluno(null, el.dataset.turma),
+  'varios-alunos': (el) => modalVariosAlunos(store.turma(el.dataset.turma)),
+  'editar-aluno': (el) => modalAluno(store.aluno(el.dataset.id)),
+  'excluir-aluno': async (el) => {
+    const a = store.aluno(el.dataset.id);
+    if (!(await confirmar(`Excluir ${a.nome}?`, 'Excluir', true))) return;
+    store.mudar((s) => (s.alunos = s.alunos.filter((x) => x.id !== a.id)));
+  },
+  'promover-um': (el) => {
+    store.mudar(() => {
+      const a = store.aluno(el.dataset.id);
+      (a.historico ||= []).push({ data: hoje(), de: a.nivel, para: a.nivel + 1 });
+      a.nivel++;
+      a.check = {};
+    });
+    fecharModal();
+    toast('Parabéns! Faixa atualizada');
+  },
+  promover: (el) => modalPromover(store.turma(el.dataset.turma)),
+  'novo-foco': (el) => modalFoco(store.turma(el.dataset.turma)),
+  'criar-foco-sug': (el) => modalFoco(store.turma(el.dataset.turma), { nivel: Number(el.dataset.nivel), cat: el.dataset.cat }),
+  'remover-foco': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      t.focos = t.focos.filter((f) => f.id !== el.dataset.id);
+    });
+    toast('Foco removido. Cronograma reorganizado.');
+  },
+  'trocar-cat': (el) => modalTrocarCat(store.turma(el.dataset.turma), el.dataset.data),
+  'set-cat': (el) => {
+    store.mudar(() => {
+      store.turma(el.dataset.turma).overrides[el.dataset.data] = { cat: el.dataset.cat };
+    });
+    fecharModal();
+    toast(`Fechado: ${CATEGORIAS[el.dataset.cat].nomeLongo}. O resto se reorganizou.`);
+  },
+  auto: (el) => {
+    store.mudar(() => delete store.turma(el.dataset.turma).overrides[el.dataset.data]);
+    fecharModal();
+    toast('Voltou ao automático');
+  },
+  'outra-aula': (el) => modalOutraAula(store.turma(el.dataset.turma), el.dataset.data, el.dataset.cat),
+  'set-aula': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      const ov = (t.overrides[el.dataset.data] ||= {});
+      ov.aulaId = el.dataset.id;
+      const ses = P.sessaoEm(t, el.dataset.data);
+      if (!ov.cat && !ov.divisao && ses?.partes?.length === 1) ov.cat = el.dataset.cat;
+    });
+    fecharModal();
+    toast('Aula trocada');
+  },
+  registrar: (el) => modalRegistrar(store.turma(el.dataset.turma), el.dataset.data),
+  'reg-status': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      garantirRegistro(t, el.dataset.data, el.dataset.v).status = el.dataset.v;
+    });
+    fecharModal();
+    toast(el.dataset.v === 'nao_teve' ? 'Marcado: não teve aula. O cronograma se ajustou.' : 'Aula registrada');
+  },
+  'cancelar-aula': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      t.registros[el.dataset.data] = { status: 'nao_teve', partes: [] };
+      delete t.overrides[el.dataset.data];
+    });
+    toast('Aula cancelada. O cronograma se ajustou.');
+  },
+  'reg-outra': (el) => modalOutraCoisa(store.turma(el.dataset.turma), el.dataset.data),
+  'reg-limpar': (el) => {
+    store.mudar(() => delete store.turma(el.dataset.turma).registros[el.dataset.data]);
+    fecharModal();
+    toast('Registro apagado');
+  },
+  chamada: (el) => modalChamada(store.turma(el.dataset.turma), el.dataset.data),
+  'marcar-todos': (el) => {
+    el.closest('form').querySelectorAll('input[type=checkbox]').forEach((c) => (c.checked = el.dataset.v === '1'));
+  },
+  avaliar: (el) => modalAvaliar(store.turma(el.dataset.turma), el.dataset.data),
+  'filtro-bib': (el) => {
+    ui.filtroBib = el.dataset.k;
+    document.querySelectorAll('.filtro').forEach((b) => b.classList.toggle('on', b === el));
+    const l = document.getElementById('lista-bib');
+    l.innerHTML = listaBiblioteca();
+    [...l.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
+    l.classList.remove('reanimar');
+    void l.offsetWidth;
+    l.classList.add('reanimar');
+  },
+  'excluir-aula': async (el) => {
+    if (!(await confirmar('Excluir esta aula?', 'Excluir', true))) return;
+    store.mudar((s) => (s.aulasCustom = s.aulasCustom.filter((a) => a.id !== el.dataset.id)));
+    location.hash = '#/biblioteca';
+  },
+  'ocultar-aula': (el) => {
+    store.mudar((s) => {
+      const l = (s.config.aulasOcultas ||= []);
+      const i = l.indexOf(el.dataset.id);
+      if (i >= 0) l.splice(i, 1);
+      else l.push(el.dataset.id);
+    });
+  },
+  'editar-exame': (el) => modalExame(el.dataset.id ? store.get().exames.find((e) => e.id === el.dataset.id) : null),
+  'excluir-exame': async (el) => {
+    if (!(await confirmar('Excluir este exame? Os cronogramas vão se reorganizar.', 'Excluir', true))) return;
+    store.mudar((s) => (s.exames = s.exames.filter((e) => e.id !== el.dataset.id)));
+  },
+  'editar-folga': (el) => modalFolga(el.dataset.id ? store.get().folgas.find((f) => f.id === el.dataset.id) : null),
+  'excluir-folga': (el) => {
+    store.mudar((s) => (s.folgas = s.folgas.filter((f) => f.id !== el.dataset.id)));
+    fecharModal();
+  },
+  'timer-preset': (el) => {
+    ui.timerCfg = timer.PRESETS.find((p) => p.id === el.dataset.id);
+    timer.timerSaiu();
+    render();
+  },
+  'timer-play': () => timer.timerPlay(),
+  'timer-reset': () => timer.timerReset(),
+  exportar: async () => {
+    const nome = `backup-tkd-${hoje()}.json`;
+    const cap = window.Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      // No APK o WebView não baixa arquivos: grava no app e abre o "compartilhar" do Android (Drive, WhatsApp, e-mail...)
+      try {
+        const { uri } = await cap.nativePromise('Filesystem', 'writeFile', { path: nome, data: store.exportar(), directory: 'CACHE', encoding: 'utf8' });
+        await cap.nativePromise('Share', 'share', { title: 'Backup do Cronograma TKD', files: [uri], dialogTitle: 'Guardar o backup em...' });
+      } catch (err) {
+        if (!/cancel/i.test(String(err?.message || err))) toast('Não consegui gerar o backup: ' + (err?.message || err));
+      }
+      return;
+    }
+    const blob = new Blob([store.exportar()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Backup salvo na pasta de downloads');
+  },
+  'apagar-tudo': async () => {
+    if (!(await confirmar('Apagar TODOS os dados deste celular (escolas, turmas, alunos, registros)? Faça um backup antes.', 'Apagar tudo', true))) return;
+    store.apagarTudo();
+    location.hash = '#/';
+  },
+};
+
+// ======================= FORMULÁRIOS =======================
+
+const FORMS = {
+  escola: (f, d) => {
+    store.mudar((s) => {
+      if (f.dataset.id) store.escola(f.dataset.id).nome = d.nome.trim();
+      else s.escolas.push({ id: store.uid(), nome: d.nome.trim() });
+    });
+    fecharModal();
+    if (!f.dataset.id) {
+      const s = store.get();
+      toast('Escola criada! Agora crie uma turma.');
+      modalTurma(s.escolas[s.escolas.length - 1].id);
+    }
+  },
+  turma: (f, d) => {
+    const dados = {
+      nome: d.nome.trim(),
+      escolaId: d.escolaId,
+      dias: (d.dias || []).map(Number),
+      horario: d.horario || '',
+      duracao: Number(d.duracao) || 60,
+      publico: d.publico || 'misto',
+      inicio: d.inicio || hoje(),
+    };
+    let id = f.dataset.id;
+    store.mudar((s) => {
+      if (id) Object.assign(store.turma(id), dados);
+      else {
+        id = store.uid();
+        s.turmas.push({ id, ...dados, overrides: {}, registros: {}, focos: [], criadoEm: new Date().toISOString(), consolidadoAte: hoje() });
+      }
+    });
+    fecharModal();
+    toast(f.dataset.id ? 'Turma salva. Cronograma atualizado.' : 'Turma criada! Agora adicione os alunos.');
+    location.hash = `#/turma/${id}?aba=${f.dataset.id ? 'cronograma' : 'alunos'}`;
+  },
+  aluno: (f, d) => {
+    const nivel = Number(d.nivel);
+    store.mudar((s) => {
+      let a = f.dataset.id ? store.aluno(f.dataset.id) : null;
+      if (!a) {
+        a = { id: store.uid(), check: {}, historico: [] };
+        s.alunos.push(a);
+      }
+      const trocouFaixa = a.nivel !== undefined && a.nivel !== nivel;
+      if (trocouFaixa) a.check = {};
+      a.nome = d.nome.trim();
+      a.nivel = nivel;
+      a.dan = nivel === 10 ? Number(d.dan) || 1 : undefined;
+      a.turmaId = d.turmaId || f.dataset.turma;
+      a.nascimento = d.nascimento || '';
+      a.obs = d.obs || '';
+      if (!trocouFaixa) for (const [k, v] of Object.entries(d)) if (k.startsWith('ck_')) a.check[k.slice(3)] = Number(v);
+    });
+    fecharModal();
+    toast('Aluno salvo');
+  },
+  varios: (f, d) => {
+    const nomes = d.nomes.split('\n').map((x) => x.trim()).filter(Boolean);
+    store.mudar((s) => nomes.forEach((nome) => s.alunos.push({ id: store.uid(), nome, nivel: Number(d.nivel), turmaId: f.dataset.turma, check: {}, historico: [] })));
+    fecharModal();
+    toast(plural(nomes.length, 'aluno adicionado', 'alunos adicionados'));
+  },
+  promover: (f, d) => {
+    const ids = d.p || [];
+    store.mudar(() => ids.forEach((id) => {
+      const a = store.aluno(id);
+      (a.historico ||= []).push({ data: hoje(), de: a.nivel, para: a.nivel + 1 });
+      a.nivel = Math.min(10, a.nivel + 1);
+      a.check = {};
+    }));
+    fecharModal();
+    toast(`${plural(ids.length, 'aluno promovido', 'alunos promovidos')}. Parabéns!`);
+  },
+  foco: (f, d) => {
+    const niveis = (d.niveis || []).map(Number);
+    if (!niveis.length) return toast('Escolha pelo menos uma faixa.');
+    store.mudar(() => store.turma(f.dataset.turma).focos.push({ id: store.uid(), niveis, cat: d.cat || 'tecnica', intensidade: d.intensidade, ate: d.ate || null, desde: hoje() }));
+    fecharModal();
+    toast('Foco criado. Cronograma reorganizado.');
+  },
+  dividir: (f, d) => {
+    const niveis = (d.niveis || []).map(Number);
+    if (!niveis.length) return toast('Escolha as faixas.');
+    store.mudar(() => {
+      store.turma(f.dataset.turma).overrides[f.dataset.data] = { divisao: [{ niveis, cat: d.cat }], ...(d.catResto ? { cat: d.catResto } : {}) };
+    });
+    fecharModal();
+    toast('Turma dividida nesta aula');
+  },
+  'reg-outra': (f, d) => {
+    store.mudar((s) => {
+      const t = store.turma(f.dataset.turma);
+      const niveis = [...new Set(store.alunosDaTurma(t.id).map((a) => a.nivel))].sort((a, b) => a - b);
+      const antigo = t.registros[f.dataset.data];
+      t.registros[f.dataset.data] = { ...(antigo || {}), status: 'feita', texto: d.texto, partes: [{ niveis, cat: d.cat, aulaId: null, texto: d.texto }] };
+      delete t.overrides[f.dataset.data];
+      s.aprendido = aprender(s.aprendido, d.texto, d.cat);
+    });
+    fecharModal();
+    toast('Registrado! O cronograma levou isso em conta.');
+  },
+  chamada: (f, d) => {
+    store.mudar(() => {
+      garantirRegistro(store.turma(f.dataset.turma), f.dataset.data).presentes = d.p || [];
+    });
+    fecharModal();
+    toast(`Chamada salva: ${plural((d.p || []).length, 'presente', 'presentes')}`);
+  },
+  avaliar: (f, d) => {
+    store.mudar(() => {
+      const r = garantirRegistro(store.turma(f.dataset.turma), f.dataset.data);
+      r.avaliacao = {};
+      for (const [k, v] of Object.entries(d)) if (k.startsWith('n_')) r.avaliacao[k.slice(2)] = Number(v);
+    });
+    fecharModal();
+    toast('Obrigado! O app vai usar isso nas próximas aulas.');
+  },
+  aula: (f, d) => {
+    if (!d.cat) return toast('Escolha a categoria da aula.');
+    const id = f.dataset.id || 'minha-' + store.uid();
+    store.mudar((s) => {
+      const nova = {
+        id, custom: true, cat: d.cat, titulo: d.titulo.trim(), descricao: d.descricao || '',
+        resumo: (d.descricao || '').split('\n')[0].slice(0, 140),
+        principal: (d.principal || '').split('\n').map((x) => x.trim()).filter(Boolean),
+        material: d.material || '', publico: d.publico || [], niveis: [], aquecimento: [], calma: [], dicas: [],
+      };
+      if (!nova.principal.length && d.descricao) nova.principal = [d.descricao];
+      const i = s.aulasCustom.findIndex((a) => a.id === id);
+      if (i >= 0) s.aulasCustom[i] = nova;
+      else s.aulasCustom.push(nova);
+      s.aprendido = aprender(s.aprendido, d.titulo + ' ' + (d.descricao || ''), d.cat);
+    });
+    toast('Aula salva. Ela já entra no cronograma.');
+    location.hash = `#/biblioteca/${encodeURIComponent(id)}`;
+  },
+  exame: (f, d) => {
+    store.mudar((s) => {
+      const dados = { nome: d.nome.trim(), data: d.data, provisoria: !!d.provisoria };
+      if (f.dataset.id) Object.assign(s.exames.find((e) => e.id === f.dataset.id), dados);
+      else s.exames.push({ id: store.uid(), ...dados });
+    });
+    fecharModal();
+    toast('Exame salvo. Cronogramas atualizados.');
+  },
+  folga: (f, d) => {
+    store.mudar((s) => {
+      const dados = { motivo: d.motivo.trim(), de: d.de, ate: d.ate && d.ate >= d.de ? d.ate : d.de, escolaId: d.escolaId || null, provisoria: !!d.provisoria };
+      if (f.dataset.id) Object.assign(s.folgas.find((x) => x.id === f.dataset.id), dados);
+      else s.folgas.push({ id: store.uid(), ...dados });
+    });
+    fecharModal();
+    toast('Salvo. Cronogramas atualizados.');
+  },
+  'timer-cfg': () => {},
+};
+
+// ======================= EVENTOS =======================
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  if (el.matches('input[type=checkbox]')) return;
+  const fn = ACOES[el.dataset.act];
+  if (fn) {
+    e.preventDefault();
+    fn(el, e);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.matches('input[type=checkbox][data-act="cfg-toggle"]')) {
+    store.mudar((s) => (s.config[el.dataset.k] = el.checked));
+    toast('Cronogramas atualizados');
+  }
+  if (el.matches('select[data-act-change="nivel-aluno"]')) {
+    const form = el.closest('form');
+    const campo = form.querySelector('.campo-dan');
+    if (campo) campo.hidden = el.value !== '10';
+    const mc = form.closest('.modal')?.querySelector('.mc-faixa');
+    if (mc) mc.outerHTML = faixaSvg(Number(el.value), { cls: 'mc-faixa' });
+  }
+  if (el.matches('input[name="cat"]') && el.closest('form[data-form="aula"]')) el.closest('form').dataset.catManual = '1';
+  if (el.id === 'arquivo-import' && el.files?.[0]) {
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      if (!(await confirmar('Restaurar este backup? Os dados atuais deste celular serão substituídos.', 'Restaurar', true))) return;
+      try {
+        store.importar(leitor.result);
+        toast('Backup restaurado');
+        location.hash = '#/';
+      } catch (err) {
+        toast(err.message || 'Arquivo inválido');
+      }
+    };
+    leitor.readAsText(el.files[0]);
+  }
+  if (el.closest('[data-form="timer-cfg"]')) timer.timerReset();
+});
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.matches('[data-classificar]')) atualizarClassificacao(el);
+  if (el.matches('input[name="titulo"]') && el.closest('form[data-form="aula"]')) {
+    const ta = el.closest('form').querySelector('[data-classificar]');
+    if (ta) atualizarClassificacao(ta);
+  }
+  if (el.matches('[data-classificar-reg]')) {
+    const box = document.getElementById('classif-reg');
+    const r = el.value.trim() ? classificar(el.value, store.get().aprendido) : null;
+    if (box) pintarClassif(box, r, 'Escreva que eu identifico a categoria.');
+    const form = el.closest('form');
+    if (r?.cat && !form.dataset.catManual) {
+      const radio = form.querySelector(`input[name="cat"][value="${r.cat}"]`);
+      if (radio) radio.checked = true;
+    }
+  }
+  if (el.matches('input[name="cat"]')) el.closest('form').dataset.catManual = '1';
+  if (el.matches('[data-busca="bib"]')) {
+    ui.buscaBib = el.value;
+    document.getElementById('lista-bib').innerHTML = listaBiblioteca();
+  }
+  if (el.matches('[data-busca="dic"]')) {
+    ui.buscaDic = el.value;
+    document.getElementById('lista-dic').innerHTML = listaDicionario();
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  FORMS[f.dataset.form]?.(f, dadosDoForm(f));
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') fecharModal();
+});
+
+window.addEventListener('hashchange', () => {
+  const nova = rota();
+  if (pilha.length >= 2 && pilha[pilha.length - 2] === nova) {
+    pilha.pop();
+    pilha.voltou = true;
+  } else {
+    pilha.push(nova);
+    pilha.voltou = false;
+  }
+  fecharModal();
+  render();
+});
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  instalar = e;
+  render();
+});
+
+// ======================= INÍCIO DO APP =======================
+
+store.carregar();
+P.consolidar();
+store.aoMudar(() => render());
+pilha.push(rota());
+render();
+document.body.classList.add('pronto');
+
+// No computador de desenvolvimento (localhost) o service worker só liga com ?sw=1, para não guardar versão velha.
+// No APK (Capacitor) o endereço também é localhost, e lá ele não é necessário.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname) && !location.search.includes('sw=1');
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !local) {
+  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW', err));
+}

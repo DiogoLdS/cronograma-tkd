@@ -1,0 +1,79 @@
+# Gera o APK do Cronograma TKD a cada atualização do app e deixa para baixar em
+# https://github.com/<conta>/<repositório>/releases/tag/apk
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar o Capacitor
+        run: npm ci
+
+      - name: Copiar o app para dentro do APK
+        run: |
+          rm -rf www && mkdir www
+          cp -r index.html manifest.webmanifest sw.js css js icons www/
+
+      - name: Criar o projeto Android
+        run: npx cap add android
+
+      - name: Ícones e tela de abertura
+        run: >
+          npx capacitor-assets generate --android --assetPath apk/assets
+          --iconBackgroundColor '#1d1b22' --iconBackgroundColorDark '#1d1b22'
+          --splashBackgroundColor '#1d1b22' --splashBackgroundColorDark '#1d1b22'
+
+      - name: Versão e cores
+        run: node apk/ajustar-android.mjs
+        env:
+          NUMERO: ${{ github.run_number }}
+
+      - name: Sincronizar
+        run: npx cap sync android
+
+      - name: Assinatura (sempre a mesma, para a atualização instalar por cima)
+        run: mkdir -p ~/.android && cp apk/debug.keystore ~/.android/debug.keystore
+
+      - name: Compilar
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Separar o arquivo
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk CronogramaTKD.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CronogramaTKD
+          path: CronogramaTKD.apk
+
+      - name: Publicar para download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Cronograma TKD para Android" --notes "Abra esta página no celular, toque em CronogramaTKD.apk e depois em Instalar. Cada atualização do app gera um arquivo novo aqui; instalar por cima mantém os dados."
+          gh release upload apk CronogramaTKD.apk --clobber

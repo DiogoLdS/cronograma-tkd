@@ -1,0 +1,6 @@
+.claude/
+*.tmp
+node_modules/
+www/
+android/
+CronogramaTKD.apk
