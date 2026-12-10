@@ -4,13 +4,15 @@
 //  - mudando o peso conforme a fase (base → desenvolvimento → reta final),
 //  - respeitando o que o professor fixou ("quero que a próxima aula seja X"),
 //  - dando foco extra para as faixas que o professor marcou (a turma pode ser dividida),
-//  - e usando as avaliações opcionais "como foram" para reforçar o que está fraco.
+//  - usando as avaliações opcionais "como foram" para reforçar o que está fraco,
+//  - e os sinais da semana (dificuldades anotadas, aula com pouca gente) para repetir o que precisa.
 // O que já passou fica registrado e não muda; o resto se reorganiza sozinho.
 
 import * as store from './store.js';
 import { AULAS, CATS_ROTACAO } from './data/aulas.js';
 import { curriculoDe, grupoDoNivel, FAIXAS, NIVEL_NOMES_DECORADOS } from './data/curriculo.js';
 import { hoje, somarDias, diffDias, diaSemana, feriadoEm } from './datas.js';
+import { sinaisDaSemana } from './semana.js';
 
 export const FASES = {
   base: { nome: 'Base', desc: 'Começo do ciclo: fundamentos, condicionamento e novas técnicas.' },
@@ -175,7 +177,7 @@ export function atencaoPorNivel(turma) {
   return out;
 }
 
-function pesosPara(grupo, fase, turma, notas, atencao) {
+function pesosPara(grupo, fase, turma, notas, atencao, semana) {
   const p = { ...PESOS_FASE[fase] };
   const mp = MULT_PUBLICO[turma.publico] || {};
   for (const [c, m] of Object.entries(mp)) p[c] *= m;
@@ -196,11 +198,13 @@ function pesosPara(grupo, fase, turma, notas, atencao) {
       if (n) p[c] *= 1 + Math.min(0.6, 0.2 * n);
     }
   }
+  // sinais da semana (resumo da semana): a turma toda
+  if (semana) for (const c of CATS_ROTACAO) if (semana[c]) p[c] *= semana[c];
   return p;
 }
 
-function escolherCat(grupo, fase, turma, notas, h, atencao) {
-  const p = pesosPara(grupo, fase, turma, notas, atencao);
+function escolherCat(grupo, fase, turma, notas, h, atencao, semana) {
+  const p = pesosPara(grupo, fase, turma, notas, atencao, semana);
   const soma = Object.values(p).reduce((s, v) => s + v, 0);
   let melhor = null;
   let melhorScore = -Infinity;
@@ -259,6 +263,8 @@ function planejarCicloSemCache(turma, ciclo) {
   const niveis = niveisDaTurma(turma);
   const hojeStr = hoje();
   const atencao = atencaoPorNivel(turma);
+  const semana = sinaisDaSemana(turma, hojeStr).mult;
+  const ateSemana = somarDias(hojeStr, 14); // os sinais da semana valem para as próximas 2 semanas
   const histN = {};
   const uso = {};
   const hojeTxt = hoje();
@@ -314,7 +320,7 @@ function planejarCicloSemCache(turma, ciclo) {
       const h = histGrupo(histN, g.niveis);
       let cat = g.catFixa || ov.cat || null;
       if (!cat && simulados[data]) cat = 'simulado';
-      if (!cat) cat = escolherCat(g, fase, turma, notas, h, data >= hojeStr ? atencao : null);
+      if (!cat) cat = escolherCat(g, fase, turma, notas, h, data >= hojeStr ? atencao : null, data > hojeStr && data <= ateSemana ? semana : null);
       return { niveis: g.niveis.filter((n) => n >= 0), cat, foco: g.foco?.id || null, _g: g };
     });
 

@@ -14,6 +14,7 @@ import { PLANO_B, aulaParaPlanoB, adaptarBlocos, duracaoComPlanoB } from './plan
 import { montarDuplas, paresRecentes, PORTES } from './duplas.js';
 import { lerDiario } from './diario.js';
 import * as embusen from './embusen.js';
+import { resumoDaTurma, NOMES_SEMANA } from './semana.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -193,6 +194,15 @@ async function procurarVersao() {
 const pilha = [];
 let rotaAnterior = null;
 
+// de onde a tinta se espalha na troca de tela: do último toque, ou do botão do leque
+let ultimoToque = null;
+document.addEventListener('pointerdown', (e) => { ultimoToque = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
+function origemDaTinta() {
+  if (ultimoToque && performance.now() - ultimoToque.t < 1500) return ultimoToque;
+  const b = document.querySelector('.leque-btn')?.getBoundingClientRect();
+  return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: innerWidth / 2, y: innerHeight };
+}
+
 function rota() {
   return location.hash.slice(1) || '/';
 }
@@ -202,7 +212,7 @@ function direcao(nova, antiga) {
   const pa = antiga.split('?')[0];
   const ia = ABAS.findIndex((a) => a[1] === pn);
   const ib = ABAS.findIndex((a) => a[1] === pa);
-  if (ia >= 0 && ib >= 0) return ia > ib ? 'frente' : 'tras';
+  if (ia >= 0 && ib >= 0) return 'leque';
   if (pn === pa) return 'fade';
   if (pilha.length >= 1 && pilha[pilha.length - 1] === nova && pilha.voltou) return 'tras';
   const prof = (x) => x.split('/').filter(Boolean).length;
@@ -232,6 +242,7 @@ function montarPagina(r) {
       case 'backup': return paginaBackup();
       case 'sobre': return paginaSobre();
       case 'recados': return paginaRecados();
+      case 'semana': return paginaSemana();
       default: return { titulo: 'Ops', voltar: true, html: vazio('info', 'Página não encontrada', 'Volte para o início.') };
     }
   } catch (err) {
@@ -273,7 +284,14 @@ function render() {
   };
 
   if (mudou && rotaAnterior !== null && document.startViewTransition && !reduzMovimento() && !document.hidden) {
-    document.documentElement.dataset.dir = direcao(r, rotaAnterior);
+    const dir = direcao(r, rotaAnterior);
+    const raizDoc = document.documentElement;
+    raizDoc.dataset.dir = dir;
+    if (dir === 'leque') {
+      const o = origemDaTinta();
+      raizDoc.style.setProperty('--vt-x', Math.round(o.x) + 'px');
+      raizDoc.style.setProperty('--vt-y', Math.round(o.y) + 'px');
+    }
     const vt = document.startViewTransition(atualizar);
     // se a animação for interrompida (tela girou, app foi para o fundo), a troca de tela acontece igual
     vt.ready.catch(() => {});
@@ -405,6 +423,7 @@ function paginaInicio() {
     const folga = P.ehFolga(h, null);
     html += `<div class="card nada">${icon(folga ? 'sol' : 'calendario')}<span>${folga ? `${esc(folga)}: sem aula.` : 'Nenhuma turma tem aula hoje.'}</span></div>`;
   }
+  html += semanaNoInicio();
 
   html += blocoPerguntas(perguntas.todasPerguntas().slice(0, 4), { mostrarTurma: s.turmas.length > 1 });
 
@@ -514,9 +533,10 @@ function paginaTurma(id, aba) {
   const t = store.turma(id);
   if (!t) return { titulo: 'Turma', voltar: true, html: vazio('turmas', 'Turma não encontrada', '') };
   const e = store.escola(t.escolaId);
-  const abas = [['cronograma', 'calendario', 'Cronograma'], ['alunos', 'turmas', 'Alunos'], ['foco', 'alvo', 'Foco'], ['ajustes', 'ajustes', 'Ajustes']];
+  const abas = [['cronograma', 'calendario', 'Cronograma'], ['alunos', 'turmas', 'Alunos'], ['mapa', 'grafico', 'Mapa'], ['foco', 'alvo', 'Foco'], ['ajustes', 'ajustes', 'Ajustes']];
   let corpo = '';
   if (aba === 'alunos') corpo = abaAlunos(t);
+  else if (aba === 'mapa') corpo = abaMapa(t);
   else if (aba === 'foco') corpo = abaFoco(t);
   else if (aba === 'ajustes') corpo = abaAjustes(t);
   else corpo = abaCronograma(t);
@@ -647,6 +667,36 @@ function abaAlunos(t) {
     })
     .join('')}</div>`;
   return html;
+}
+
+// Mapa do currículo: cada aluno × cada item do exame da faixa dele. Toque no quadrado para mudar.
+function abaMapa(t) {
+  const alunos = store.alunosAtivos(t.id);
+  if (!alunos.length) return vazio('turmas', 'Sem alunos', 'Adicione os alunos para ver o mapa.');
+  const itensDe = new Map(alunos.map((a) => [a.id, checkItensDe(a.nivel, a.dan || 1)]));
+  const cols = Object.keys(CHECK_ITENS).filter((k) => alunos.some((a) => itensDe.get(a.id).includes(k)));
+  const ex = proximoExame();
+  const linhas = alunos.map((a) => {
+    const pr = prontidao(a);
+    const meus = itensDe.get(a.id);
+    const fraco = meus.find((k) => a.check?.[k] === 0) || meus.find((k) => a.check?.[k] === 1);
+    return `<div class="mp-linha">
+      <button class="mp-nome" data-act="editar-aluno" data-id="${a.id}">${faixaSvg(a.nivel, { dan: a.dan })}<span><b>${esc(a.nome)}</b><small>${pr == null ? 'sem avaliação' : pr + '% pronto'}${fraco ? ' · foco: ' + esc(CHECK_ITENS[fraco]) : ''}</small></span></button>
+      ${cols.map((k) => (meus.includes(k) ? `<button class="mp-cel" data-act="mapa-ck" data-id="${a.id}" data-k="${k}" aria-label="${esc(CHECK_ITENS[k])}"><i class="ck ck-${a.check?.[k] ?? 'x'}"></i></button>` : '<span class="mp-na">·</span>')).join('')}
+    </div>`;
+  });
+  const resumo = cols.map((k) => {
+    const com = alunos.filter((a) => itensDe.get(a.id).includes(k));
+    const dom = com.filter((a) => a.check?.[k] === 2).length;
+    return `<span class="mp-pct" style="--p:${com.length ? (dom / com.length) * 100 : 0}%"><b>${com.length ? Math.round((dom / com.length) * 100) : 0}%</b></span>`;
+  });
+  return `<p class="leve">Cada linha é um aluno; cada coluna, uma parte do exame da faixa dele${ex ? ` (${esc(ex.nome)})` : ''}. Toque no quadrado para mudar: ainda não → quase → domina. O cronograma e as perguntas usam isso.</p>
+    <div class="card mapa" style="--n:${cols.length}">
+      <div class="mp-linha mp-cab"><span></span>${cols.map((k) => `<small>${esc(CHECK_ITENS[k])}</small>`).join('')}</div>
+      ${linhas.join('')}
+      <div class="mp-linha mp-rodape"><small>Domina</small>${resumo.join('')}</div>
+    </div>
+    <p class="leve lf-leg"><i class="ck ck-2"></i> domina <i class="ck ck-1"></i> quase <i class="ck ck-0"></i> ainda não <i class="ck ck-x"></i> sem avaliação · <span class="mp-na">·</span> não cai no exame dessa faixa</p>`;
 }
 
 function abaFoco(t) {
@@ -1278,6 +1328,7 @@ function listaDicionario() {
 function paginaMais() {
   const itens = [
     ['#/recados', 'recado', 'Recados', recados.naoLidos().length ? `${recados.naoLidos().length === 1 ? '1 novo' : recados.naoLidos().length + ' novos'}` : 'Avisos do administrador', '#c8372d'],
+    ['#/semana', 'calendario', 'Resumo da semana', 'O que aconteceu e o que muda', '#2f7a63'],
     ['#/painel', 'grafico', 'Painel de alunos', 'Faixas por escola e turma', '#1f4e8c'],
     ['#/exames', 'medalha', 'Exames de faixa', 'Datas de julho e dezembro', '#c23a2c'],
     ['#/folgas', 'sol', 'Feriados e férias', 'Dias sem aula', '#d4742a'],
@@ -1288,6 +1339,62 @@ function paginaMais() {
   const html = `${instalar ? `<button class="card instalar" data-act="instalar">${icon('instalar')}<span><b>Instalar o app no celular</b><small>Ícone na tela inicial, funciona sem internet.</small></span>${icon('seta')}</button>` : ''}
     <div class="menu stagger">${itens.map(([h, ic, t, d, cor]) => `<a href="${h}" class="menu-item" style="--cc:${cor}"><span class="mi-ic">${icon(ic)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
   return { titulo: 'Mais', html, aba: 'mais' };
+}
+
+// ======================= RESUMO DA SEMANA =======================
+
+const ICONE_SINAL = { mais: 'subir', menos: 'baixar', repete: 'zerar' };
+function frasesDoApp(sinais) {
+  const vistos = new Set();
+  return sinais.motivos.filter((m) => !vistos.has(m.cat + m.tipo) && vistos.add(m.cat + m.tipo)).map((m) => {
+    const nome = NOMES_SEMANA[m.cat];
+    const acao = m.tipo === 'menos' ? `um pouco menos de ${nome}` : m.tipo === 'repete' ? `${nome} volta antes` : `mais ${nome}`;
+    return `<li class="sinal ${m.tipo}">${icon(ICONE_SINAL[m.tipo])}<span><b>${esc(acao)}</b><small>${esc(m.texto)}</small></span></li>`;
+  }).join('');
+}
+
+function semanaNoInicio() {
+  const turmas = store.get().turmas.map((t) => ({ t, r: resumoDaTurma(t) })).filter((x) => x.r.feitas || x.r.canceladas || x.r.sinais.motivos.length);
+  if (!turmas.length) return '';
+  return titulo('Sua semana', 'últimos 7 dias') + `<a class="card semana-mini" href="#/semana">${turmas.slice(0, 4).map(({ t, r }) => `<div class="sm-linha">
+      <b>${esc(t.nome)}</b>
+      <span>${plural(r.feitas, 'aula', 'aulas')}${r.presenca != null ? ` · ${r.presenca}% de presença` : ''}</span>
+      ${r.sinais.motivos.length ? `<small>${icon('raio')}O app ajustou: ${esc([...new Set(r.sinais.motivos.map((m) => (m.tipo === 'menos' ? '−' : '+') + NOMES_SEMANA[m.cat]))].join(', '))}</small>` : ''}
+    </div>`).join('')}<span class="sm-ver">Ver o resumo ${icon('seta')}</span></a>`;
+}
+
+function paginaSemana() {
+  const s = store.get();
+  if (!s.turmas.length) return { titulo: 'Resumo da semana', voltar: true, aba: 'mais', html: vazio('calendario', 'Nada por aqui ainda', 'Cadastre as turmas e registre as aulas.') };
+  const r0 = resumoDaTurma(s.turmas[0]);
+  let html = `<p class="leve">De ${formatar(r0.de)} a ${formatar(r0.ate)}. O que você anotou na chamada, no diário e no “como foi” muda as próximas aulas: aqui está o que mudou e por quê.</p><div class="stagger">`;
+  for (const t of s.turmas) {
+    const r = resumoDaTurma(t);
+    const prox = [];
+    for (let i = 1; i <= 14 && prox.length < 3; i++) {
+      const d = somarDias(hoje(), i);
+      const ses = P.sessaoEm(t, d);
+      if (ses && ses.registro?.status !== 'nao_teve') prox.push(ses);
+    }
+    const catsFeitas = Object.entries(r.cats);
+    html += `<section class="card semana-turma">
+      <div class="st-cab"><div><b>${esc(t.nome)}</b><small>${esc(store.escola(t.escolaId)?.nome || '')}</small></div><a class="btn-link" href="#/turma/${t.id}">Abrir</a></div>
+      <div class="st-numeros">
+        <span><b>${r.feitas}</b><small>${r.feitas === 1 ? 'aula feita' : 'aulas feitas'}</small></span>
+        <span><b>${r.canceladas}</b><small>sem aula</small></span>
+        <span><b>${r.presenca != null ? r.presenca + '%' : '—'}</b><small>presença</small></span>
+      </div>
+      ${catsFeitas.length ? `<div class="st-cats">${catsFeitas.map(([c, n]) => `<span class="s-cat" style="--cc:${CATEGORIAS[c]?.cor}">${esc(CATEGORIAS[c]?.nome || c)}${n > 1 ? ' ×' + n : ''}</span>`).join('')}</div>` : '<p class="leve">Nenhuma aula registrada nesses dias.</p>'}
+      ${r.dificuldades.length ? `<h4>Com dificuldade</h4><div class="st-alunos">${r.dificuldades.map((x) => `<button class="st-aluno dif" data-act="editar-aluno" data-id="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.cats.map((c) => perguntas.MARCAS[c]?.nome || c).join(', '))}</small></button>`).join('')}</div>` : ''}
+      ${r.destaques.length ? `<h4>Destaques</h4><div class="st-alunos">${r.destaques.map((x) => `<button class="st-aluno dst" data-act="editar-aluno" data-id="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.cats.map((c) => perguntas.MARCAS[c]?.nome || c).join(', '))}</small></button>`).join('')}</div>` : ''}
+      ${r.diarios.length ? `<h4>Do diário</h4>${r.diarios.map((d) => `<blockquote class="diario-cit" data-act="diario" data-turma="${t.id}" data-data="${d.data}"><small>${formatar(d.data)}</small>${esc(d.texto.length > 240 ? d.texto.slice(0, 240) + '…' : d.texto)}</blockquote>`).join('')}` : ''}
+      <h4>O que o app vai fazer</h4>
+      ${r.sinais.motivos.length ? `<ul class="sinais">${frasesDoApp(r.sinais)}</ul>` : '<p class="leve">Seguir o plano normal: nada fora do comum nos últimos dias. Anote dificuldades na chamada ou no diário e o app ajusta.</p>'}
+      ${prox.length ? `<div class="st-prox"><small>Próximas aulas</small>${prox.map((ses) => `<a href="#/aula/${t.id}/${ses.data}"><span>${formatarCurto(ses.data)}</span>${ses.partes.map((p) => selo(p.cat, 'selo-p')).join('')}<b>${esc(ses.partes.map((p) => CATEGORIAS[p.cat].nome).join(' + '))}</b></a>`).join('')}</div>` : ''}
+    </section>`;
+  }
+  html += '</div>';
+  return { titulo: 'Resumo da semana', voltar: true, aba: 'mais', html };
 }
 
 // ======================= RECADOS DO ADMINISTRADOR =======================
@@ -1687,6 +1794,16 @@ function modalVariosAlunos(t) {
 // ======================= AÇÕES (toques) =======================
 
 const ACOES = {
+  'mapa-ck': (el) => {
+    store.mudar(() => {
+      const a = store.aluno(el.dataset.id);
+      a.check ||= {};
+      const v = a.check[el.dataset.k];
+      const prox = v === undefined ? 0 : v === 0 ? 1 : v === 1 ? 2 : undefined;
+      if (prox === undefined) delete a.check[el.dataset.k];
+      else a.check[el.dataset.k] = prox;
+    });
+  },
   'em-play': () => emTocar(),
   'em-vai': () => {
     emParar();

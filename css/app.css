@@ -1026,24 +1026,79 @@ details[open] > summary .abre { transform: rotate(180deg); }
 .animar .hb-barra span, .animar .sc-barra span { animation: cresce .9s var(--mola) both .2s; }
 .animar .faixa-banner > div { animation: surge .6s var(--mola) both .1s; }
 
-/* troca de tela (View Transitions: a tela nova desliza, o topo e a barra de baixo ficam) */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; mix-blend-mode: normal; }
-html[data-dir='frente']::view-transition-old(root) { animation: vt-sai-esq .34s cubic-bezier(.4, 0, .7, .2) both; }
-html[data-dir='frente']::view-transition-new(root) { animation: vt-entra-dir .46s var(--mola) both; }
-html[data-dir='tras']::view-transition-old(root) { animation: vt-sai-dir .34s cubic-bezier(.4, 0, .7, .2) both; }
-html[data-dir='tras']::view-transition-new(root) { animation: vt-entra-esq .46s var(--mola) both; }
-html[data-dir='fade']::view-transition-old(root) { animation: vt-some .2s ease both; }
-html[data-dir='fade']::view-transition-new(root) { animation: vt-aparece .35s ease both; }
+/* troca de tela (View Transitions), tudo em tinta e papel:
+   - indo para dentro: uma pincelada passa e deixa a tela nova;
+   - voltando: a folha de cima descola e sai, a de baixo aparece;
+   - trocando pelo leque: a tinta se espalha a partir de onde você tocou. */
+:root {
+  --vt-pincel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0L150 0.00L171.7 0.45L150 0.94L150.9 0.94L149.9 1.14L150.9 1.42L151.3 1.42L156.1 2.23L151.3 2.60L152.3 2.60L162.9 3.21L152.3 3.89L153.1 3.89L155.5 4.19L153.1 4.67L153.5 4.67L155.4 5.16L153.5 5.55L153.8 5.55L158.4 5.86L153.8 6.32L153.9 6.32L151 7.08L153.9 7.46L154 7.46L159.4 7.78L154 8.13L153.9 8.13L155.8 8.65L153.9 9.44L153.6 9.44L161.3 9.76L153.6 10.36L153.4 10.36L184.5 10.81L153.4 11.32L153.1 11.32L148.5 11.71L153.1 12.32L152.8 12.32L165.7 12.90L152.8 13.28L152.6 13.28L172.6 14.06L152.6 14.67L152.5 14.67L174 14.84L152.5 14.98L152.5 14.98L172.8 15.31L152.5 15.65L152.5 15.65L149.2 16.34L152.5 17.05L152.7 17.05L157.5 17.75L152.7 18.42L153.1 18.42L160.3 18.70L153.1 18.98L153.2 18.98L157.7 19.66L153.2 20.07L153.4 20.07L174.1 20.29L153.4 20.80L153.6 20.80L157.4 21.12L153.6 21.84L153.7 21.84L150.8 22.13L153.7 22.57L153.6 22.57L183.8 22.75L153.6 23.02L153.6 23.02L155 23.33L153.6 23.96L153.3 23.96L154.4 24.58L153.3 25.23L152.8 25.23L152.6 25.33L152.8 25.54L152.6 25.54L151.6 25.65L152.6 25.88L152.4 25.88L186.6 26.10L152.4 26.51L151.9 26.51L154.6 26.88L151.9 27.32L151.3 27.32L158.2 27.52L151.3 27.87L150.8 27.87L152.9 28.11L150.8 28.24L150.5 28.24L152.7 28.43L150.5 28.76L150 28.76L147 29.09L150 29.37L149.4 29.37L156.7 30.01L149.4 30.62L148.3 30.62L151.8 30.86L148.3 31.10L147.9 31.10L148.3 31.39L147.9 31.76L147.4 31.76L144.3 32.13L147.4 32.38L147 32.38L153.5 32.68L147 33.33L146.4 33.33L152.6 33.88L146.4 34.34L146 34.34L165.8 34.72L146 35.22L145.8 35.22L149.2 35.78L145.8 36.32L145.8 36.32L152.8 36.72L145.8 37.07L145.8 37.07L178.1 37.49L145.8 37.99L146 37.99L148.9 38.46L146 39.32L146.4 39.32L149.4 39.86L146.4 40.47L146.8 40.47L144.7 40.78L146.8 40.95L147 40.95L174.4 41.26L147 41.72L147.2 41.72L151.8 41.96L147.2 42.15L147.3 42.15L183.3 42.93L147.3 43.41L147.5 43.41L144.5 43.92L147.5 44.20L147.6 44.20L149.7 44.50L147.6 44.75L147.6 44.75L150.5 45.17L147.6 45.68L147.5 45.68L147.6 46.28L147.5 46.65L147.4 46.65L147.6 46.77L147.4 47.01L147.3 47.01L153.3 47.29L147.3 47.62L147.2 47.62L151.8 48.21L147.2 48.56L147 48.56L147 48.93L147 49.38L146.8 49.38L151.2 49.88L146.8 50.28L146.7 50.28L150.6 50.49L146.7 50.77L146.7 50.77L146.7 51.02L146.7 51.53L146.7 51.53L154.3 51.98L146.7 52.65L146.9 52.65L149.3 53.01L146.9 53.32L147.1 53.32L143 53.76L147.1 54.10L147.4 54.10L152.1 54.48L147.4 54.68L147.8 54.68L149.2 54.93L147.8 55.43L148.3 55.43L151.7 56.08L148.3 56.37L149 56.37L152.7 57.13L149 57.51L150 57.51L146.2 58.05L150 58.41L150.8 58.41L151.8 58.91L150.8 59.80L152.1 59.80L148 60.17L152.1 60.71L152.8 60.71L152 61.08L152.8 61.74L153.5 61.74L165.5 62.06L153.5 62.36L153.8 62.36L182.8 62.60L153.8 62.89L154.1 62.89L155.6 63.46L154.1 64.25L154.5 64.25L162.3 64.73L154.5 65.21L154.5 65.21L172.6 65.58L154.5 65.84L154.5 65.84L159.2 66.03L154.5 66.30L154.4 66.30L156.3 66.89L154.4 67.27L154.1 67.27L183.2 67.77L154.1 68.02L153.9 68.02L155.8 68.50L153.9 69.27L153.4 69.27L184.6 69.72L153.4 70.01L153.1 70.01L173.4 70.71L153.1 71.16L152.8 71.16L154.3 71.35L152.8 71.56L152.6 71.56L148.5 71.93L152.6 72.33L152.5 72.33L156.5 72.62L152.5 72.90L152.4 72.90L149.9 73.80L152.4 74.23L152.3 74.23L153.1 74.84L152.3 75.25L152.4 75.25L155.7 75.83L152.4 76.23L152.5 76.23L168.9 76.54L152.5 77.21L152.7 77.21L183.8 77.60L152.7 78.21L152.8 78.21L178.2 78.47L152.8 78.69L152.9 78.69L160.6 79.37L152.9 80.09L153 80.09L155.3 80.41L153 80.66L152.9 80.66L160.2 80.87L152.9 81.10L152.9 81.10L163.4 81.50L152.9 81.89L152.7 81.89L148.4 82.31L152.7 82.65L152.5 82.65L153.5 83.03L152.5 83.84L151.9 83.84L176.3 84.39L151.9 85.20L150.9 85.20L152.9 85.82L150.9 86.16L150.1 86.16L153.8 86.44L150.1 86.72L149.6 86.72L150 86.94L149.6 87.11L149.3 87.11L156.3 87.29L149.3 87.47L148.9 87.47L156.1 87.89L148.9 88.37L148.1 88.37L152.6 88.89L148.1 89.15L147.4 89.15L155 89.53L147.4 90.07L146.7 90.07L148.6 90.47L146.7 91.09L146.1 91.09L161.7 91.43L146.1 91.62L145.8 91.62L150.2 91.82L145.8 92.04L145.6 92.04L170.8 92.19L145.6 92.38L145.5 92.38L149.1 92.87L145.5 93.42L145.3 93.42L161.2 93.55L145.3 93.84L145.3 93.84L177.2 94.18L145.3 94.85L145.3 94.85L150.6 95.27L145.3 95.49L145.4 95.49L146.4 95.63L145.4 95.96L145.6 95.96L150.2 96.10L145.6 96.26L145.6 96.26L149.3 96.47L145.6 96.88L145.9 96.88L148.5 97.15L145.9 97.59L146.1 97.59L152.2 98.43L146.1 98.87L146.7 98.87L147.8 99.36L146.7 100.00L0 100Z'/%3E%3Crect x='190.6' y='35.7' width='2.8' height='0.5'/%3E%3Crect x='199.0' y='91.6' width='7.1' height='0.9'/%3E%3Crect x='194.7' y='56.3' width='5.2' height='0.6'/%3E%3Crect x='193.7' y='81.4' width='4.7' height='0.7'/%3E%3Crect x='196.2' y='12.8' width='7.7' height='0.7'/%3E%3Crect x='182.8' y='74.9' width='4.7' height='0.7'/%3E%3Crect x='183.8' y='24.5' width='4.1' height='0.5'/%3E%3Crect x='185.7' y='78.6' width='6.7' height='1.0'/%3E%3Crect x='182.8' y='39.2' width='6.2' height='0.4'/%3E%3C/svg%3E");
+  --vt-borrao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8C61 6 69 13 77 15C88 18 94 29 91 40C89 49 96 57 92 67C88 79 78 85 67 89C57 93 47 96 37 91C26 87 14 85 10 73C7 63 9 54 7 45C5 33 12 22 22 16C31 11 40 9 50 8Z'/%3E%3Ccircle cx='94' cy='19' r='2.6'/%3E%3Ccircle cx='5' cy='86' r='2'/%3E%3Ccircle cx='86' cy='94' r='1.6'/%3E%3Ccircle cx='13' cy='9' r='1.4'/%3E%3Ccircle cx='97' cy='60' r='1.2'/%3E%3C/svg%3E");
+  --vt-x: 50vw;
+  --vt-y: 92vh;
+}
 ::view-transition { background: var(--papel); }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
 ::view-transition-old(leque-btn) { display: none; }
 ::view-transition-new(leque-btn), ::view-transition-group(leque-btn) { animation: none; }
 ::view-transition-group(topo) { animation-duration: .35s; }
-@keyframes vt-entra-dir { from { opacity: 0; transform: translateX(30%); } }
-@keyframes vt-sai-esq { to { opacity: 0; transform: translateX(-12%); } }
-@keyframes vt-entra-esq { from { opacity: 0; transform: translateX(-30%); } }
-@keyframes vt-sai-dir { to { opacity: 0; transform: translateX(12%); } }
+
+html[data-dir='frente']::view-transition-old(root) { animation: vt-recua .58s cubic-bezier(.4, 0, .2, 1) both; }
+html[data-dir='frente']::view-transition-new(root) {
+  -webkit-mask: var(--vt-pincel) 100% 0 / 300% 100% no-repeat;
+  mask: var(--vt-pincel) 100% 0 / 300% 100% no-repeat;
+  animation: vt-pincel .58s cubic-bezier(.6, .04, .2, 1) both;
+}
+@keyframes vt-pincel {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; transform: translateX(5%); }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; transform: none; }
+}
+@keyframes vt-recua { to { transform: translateX(-7%); filter: brightness(.92) saturate(.8); } }
+
+html[data-dir='tras']::view-transition-old(root) { z-index: 2; transform-origin: 0 100%; animation: vt-descola .5s cubic-bezier(.5, 0, .75, .35) both; }
+html[data-dir='tras']::view-transition-new(root) { animation: vt-sob .5s var(--mola) both; }
+@keyframes vt-descola {
+  0% { transform: none; box-shadow: 0 0 0 rgba(29, 27, 34, 0); }
+  25% { transform: translateX(3%) rotate(.8deg); box-shadow: -10px 0 28px rgba(29, 27, 34, .22); }
+  100% { transform: translateX(112%) rotate(7deg); box-shadow: -24px 0 44px rgba(29, 27, 34, .16); }
+}
+@keyframes vt-sob { from { transform: scale(.94); filter: brightness(.82); } }
+
+html[data-dir='leque']::view-transition-old(root) { animation: vt-afunda .7s ease both; }
+html[data-dir='leque']::view-transition-new(root) {
+  -webkit-mask: var(--vt-borrao) no-repeat;
+  mask: var(--vt-borrao) no-repeat;
+  animation: vt-borrao .7s cubic-bezier(.35, .05, .2, 1) both;
+}
+@keyframes vt-borrao {
+  from { -webkit-mask-size: 0 0; mask-size: 0 0; -webkit-mask-position: var(--vt-x) var(--vt-y); mask-position: var(--vt-x) var(--vt-y); filter: brightness(.12) sepia(.4); }
+  35% { filter: brightness(.3) sepia(.3); }
+  80% { filter: none; }
+  to {
+    -webkit-mask-size: 330vmax 330vmax; mask-size: 330vmax 330vmax;
+    -webkit-mask-position: calc(var(--vt-x) - 165vmax) calc(var(--vt-y) - 165vmax);
+    mask-position: calc(var(--vt-x) - 165vmax) calc(var(--vt-y) - 165vmax);
+  }
+}
+@keyframes vt-afunda { to { transform: scale(.965); filter: brightness(.86); } }
+
+html[data-dir='fade']::view-transition-old(root) { animation: vt-some .2s ease both; }
+html[data-dir='fade']::view-transition-new(root) { animation: vt-aparece .35s ease both; }
 @keyframes vt-some { to { opacity: 0; } }
 @keyframes vt-aparece { from { opacity: 0; transform: translateY(8px); } }
+
+/* a linha da aula se escreve de cima para baixo; o conteúdo da folha (modal) chega em sequência */
+.animar .linha-aula > .bl { animation: surge .5s var(--mola) both .08s; }
+.animar .linha-aula > .bl:nth-child(2) { animation-delay: .15s; }
+.animar .linha-aula > .bl:nth-child(3) { animation-delay: .22s; }
+.animar .linha-aula > .bl:nth-child(4) { animation-delay: .29s; }
+.animar .linha-aula > .bl:nth-child(5) { animation-delay: .36s; }
+.animar .linha-aula > .bl:nth-child(n+6) { animation-delay: .43s; }
+.animar .bl-corpo::before { animation: losango .6s var(--pulo) both .25s; }
+@keyframes losango { from { transform: rotate(-135deg) scale(0); } }
+.modal-fundo.aberto .modal > :nth-child(n+3), .modal-fundo.aberto .modal > form > * { animation: surge .45s var(--mola) both .12s; }
+.modal-fundo.aberto .modal > :nth-child(4), .modal-fundo.aberto .modal > form > :nth-child(2) { animation-delay: .17s; }
+.modal-fundo.aberto .modal > :nth-child(5), .modal-fundo.aberto .modal > form > :nth-child(3) { animation-delay: .22s; }
+.modal-fundo.aberto .modal > :nth-child(n+6), .modal-fundo.aberto .modal > form > :nth-child(n+4) { animation-delay: .27s; }
 @supports not (view-transition-name: a) {
   .conteudo.animar { animation: vt-aparece .4s var(--mola) both; }
 }
@@ -1178,3 +1233,62 @@ html[data-dir='fade']::view-transition-new(root) { animation: vt-aparece .35s ea
 .em-vai .ic { transform: scaleX(-1); }
 .movs li[data-i] { cursor: pointer; transition: background .25s; }
 .movs li.on { background: rgba(200, 55, 45, .09); box-shadow: inset 3px 0 0 var(--verm); }
+
+/* ---------- resumo da semana ---------- */
+.semana-mini { display: block; padding: .3rem .95rem .7rem; color: var(--tinta); }
+.sm-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .6rem; padding: .6rem 0; border-bottom: 1px dashed var(--linha2); }
+.sm-linha b { font-family: var(--serif); font-size: 1.02rem; }
+.sm-linha > span { font-size: .84rem; color: var(--suave); }
+.sm-linha small { flex-basis: 100%; display: flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 700; color: var(--jade); }
+.sm-linha small .ic { width: 15px; height: 15px; }
+.sm-ver { display: flex; align-items: center; justify-content: flex-end; gap: .2rem; margin-top: .55rem; font-size: .82rem; font-weight: 700; color: var(--azul); }
+.sm-ver .ic { width: 16px; height: 16px; }
+.semana-turma h4 { margin: 1rem 0 .4rem; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); }
+.st-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.st-cab > div { display: flex; flex-direction: column; }
+.st-cab b { font-family: var(--serif); font-size: 1.2rem; }
+.st-cab small { color: var(--suave); }
+.st-numeros { display: grid; grid-template-columns: repeat(3, 1fr); margin: .8rem 0 .6rem; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
+.st-numeros span { display: flex; flex-direction: column; align-items: center; padding: .55rem 0; }
+.st-numeros span + span { border-left: 1px solid var(--linha); }
+.st-numeros b { font-family: var(--serif); font-size: 1.45rem; line-height: 1.1; }
+.st-numeros small { font-size: .7rem; color: var(--suave); }
+.st-cats { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.st-alunos { display: flex; flex-wrap: wrap; gap: .4rem; }
+.st-aluno { display: flex; flex-direction: column; align-items: flex-start; padding: .35rem .65rem; font: inherit; text-align: left; color: var(--tinta); background: var(--papel); border: 0; border-left: 3px solid var(--verm); cursor: pointer; }
+.st-aluno.dst { border-left-color: var(--jade); }
+.st-aluno b { font-size: .88rem; }
+.st-aluno small { font-size: .72rem; color: var(--suave); }
+.sinais { list-style: none; margin: 0; padding: 0; }
+.sinal { display: flex; align-items: flex-start; gap: .6rem; margin: 0; padding: .5rem 0; border-bottom: 1px dashed var(--linha); }
+.sinal:last-child { border-bottom: 0; }
+.sinal > .ic { flex: none; width: 22px; height: 22px; padding: 3px; color: #fff; background: var(--verm); }
+.sinal.menos > .ic { background: var(--jade); }
+.sinal.repete > .ic { background: var(--ocre); }
+.sinal span { display: flex; flex-direction: column; }
+.sinal small { color: var(--suave); }
+.st-prox { display: grid; gap: .1rem; margin-top: .9rem; padding-top: .6rem; border-top: 1px solid var(--linha); }
+.st-prox > small { font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); }
+.st-prox a { display: flex; align-items: center; gap: .45rem; padding: .35rem 0; color: var(--tinta); }
+.st-prox a > span { width: 3.2rem; font-size: .82rem; color: var(--suave); }
+.st-prox .selo { --s: 1.4rem; }
+
+/* ---------- mapa do currículo ---------- */
+.mapa { padding: .4rem .55rem .5rem; overflow-x: auto; }
+.mp-linha { display: grid; grid-template-columns: minmax(8.5rem, 1fr) repeat(var(--n), 2.5rem); align-items: center; gap: .15rem; min-width: calc(8.5rem + var(--n) * 2.65rem); border-bottom: 1px dashed var(--linha); }
+.mp-cab { position: sticky; top: 0; padding: .35rem 0; background: var(--cartao); border-bottom: 1px solid var(--linha2); }
+.mp-cab small, .mp-rodape > small { font-size: .55rem; font-weight: 800; line-height: 1.1; letter-spacing: .02em; text-align: center; text-transform: uppercase; color: var(--suave); }
+.mp-rodape > small { text-align: left; }
+.mp-nome { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .45rem 0; font: inherit; text-align: left; color: var(--tinta); background: none; border: 0; cursor: pointer; }
+.mp-nome .faixa-svg { flex: none; width: 26px; height: auto; }
+.mp-nome span { display: flex; flex-direction: column; min-width: 0; }
+.mp-nome b { overflow: hidden; font-size: .88rem; white-space: nowrap; text-overflow: ellipsis; }
+.mp-nome small { overflow: hidden; font-size: .68rem; color: var(--suave); white-space: nowrap; text-overflow: ellipsis; }
+.mp-cel { display: grid; place-items: center; height: 2.3rem; padding: 0; background: none; border: 0; cursor: pointer; }
+.mp-cel:active { background: rgba(29, 27, 34, .06); }
+.mp-cel .ck { width: 15px; height: 15px; transition: transform .3s var(--pulo); }
+.mp-cel:active .ck { transform: rotate(45deg) scale(.8); }
+.mp-na { justify-self: center; color: var(--linha2); font-weight: 800; }
+.mp-rodape { border-bottom: 0; padding-top: .3rem; }
+.mp-pct { position: relative; display: grid; place-items: center; height: 1.6rem; background: linear-gradient(to top, rgba(47, 122, 99, .22) var(--p), transparent var(--p)); }
+.mp-pct b { font-size: .7rem; }
