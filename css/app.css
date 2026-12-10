@@ -885,6 +885,53 @@ details[open] > summary .abre { transform: rotate(180deg); }
 .secao.ref { opacity: .75; }
 .secao a { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; }
 .secao a .ic { width: 14px; height: 14px; }
+/* ---------- bonequinho das técnicas ---------- */
+.secao ul.tecs { list-style: none; padding: 0; margin: .2rem 0 0; }
+.tecs > li + li { border-top: 1px dashed var(--linha2); }
+.tec { display: grid; grid-template-columns: 78px 1fr; gap: .75rem; align-items: center; width: 100%; padding: .6rem 0; margin: 0; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tec:active .tec-fig { transform: scale(.94); }
+.tec-fig { position: relative; width: 78px; height: 78px; border-radius: 14px 14px 10px 10px; background: var(--ruido), radial-gradient(120% 90% at 50% 100%, var(--papel2), var(--papel) 70%); box-shadow: inset 0 0 0 1px var(--linha); transition: transform .25s var(--pulo); overflow: hidden; }
+.tec-fig .bn { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.tec-txt { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.tec-txt b { font-size: .93rem; line-height: 1.25; }
+.tec-txt .tag.aviso { vertical-align: 2px; margin-left: .2rem; }
+.tec-pt { font-size: .86rem; line-height: 1.3; color: var(--tinta2); }
+.tec-como { font-size: .79rem; line-height: 1.32; color: var(--suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tec-fala { font-size: .79rem; color: var(--verm-esc); font-weight: 600; }
+.tec-fala i { font-style: normal; font-size: .62rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); margin-right: .15rem; }
+
+.bn { display: block; overflow: visible; }
+.bn-chao { fill: none; stroke: var(--linha2); stroke-width: 1.5; stroke-linecap: round; }
+.bn-sombra { fill: rgba(70, 50, 30, .13); }
+.bn-membro, .bn-tronco { fill: none; stroke: var(--tinta); stroke-width: 6.4; stroke-linecap: round; stroke-linejoin: round; }
+.bn-tronco { stroke-width: 8.4; }
+.bn-longe { opacity: .36; }
+.bn-cabeca { fill: var(--tinta); }
+.bn-mao { fill: none; stroke: var(--tinta); stroke-width: 8.8; stroke-linecap: round; }
+.bn-mao.aberta { stroke-width: 4.4; }
+.bn-faixa-halo, .bn-pontas-halo { fill: none; stroke: var(--tinta); stroke-linecap: round; stroke-width: 5.4; }
+.bn-pontas-halo { stroke-width: 3.6; }
+.bn-faixa { fill: none; stroke-width: 3; stroke-linecap: round; }
+.bn-pontas { fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.bn-rastro { fill: none; stroke: var(--verm); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.bn-anel { fill: none; stroke: var(--verm); stroke-width: 1.8; }
+.bn-raios { fill: none; stroke: var(--verm); stroke-width: 2.2; stroke-linecap: round; }
+
+.tec-modal h2 { margin: .7rem 0 0; font-family: var(--serif); font-size: 1.3rem; line-height: 1.2; }
+.tec-palco { width: min(250px, 68vw); aspect-ratio: 1; margin: .2rem auto 0; border-radius: 20px 20px 14px 14px; background: var(--ruido), radial-gradient(120% 90% at 50% 100%, var(--papel2), var(--papel) 70%); box-shadow: inset 0 0 0 1px var(--linha); }
+.tec-palco .bn { width: 100%; height: 100%; padding: 6% 5% 3%; box-sizing: border-box; }
+.tec-vel { display: flex; align-items: center; gap: .35rem; margin: .55rem auto 0; padding: .35rem .8rem; border: 1px solid var(--linha2); border-radius: 99px; background: var(--campo); color: var(--tinta2); font: 600 .8rem var(--sans); cursor: pointer; }
+.tec-vel .ic { width: 15px; height: 15px; }
+.tec-vel[aria-pressed='true'] { background: var(--tinta); border-color: var(--tinta); color: var(--papel); }
+.tec-ko { margin: .1rem 0 .6rem; font-family: var(--kr); font-size: 1.05rem; color: var(--suave); }
+.tec-fala-g, .tec-oque { display: flex; flex-direction: column; margin: 0 0 .55rem; font-size: .95rem; }
+.tec-fala-g b { font-size: 1.08rem; color: var(--verm-esc); }
+.tec-fala-g small, .tec-oque small, .tec-h { font-size: .66rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); }
+.tec-h { margin: .8rem 0 .3rem; }
+.tec-passos { margin: 0 0 .6rem; padding-left: 1.2rem; font-size: .92rem; }
+.tec-passos li + li { margin-top: .3rem; }
+.tec-passos li::marker { color: var(--verm); font-weight: 700; }
+
 .links-poomse { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
 .link-poomse { padding: .25rem .6rem; font-size: .82rem; font-weight: 700; color: var(--roxo); border: 1.5px solid currentColor; border-radius: 2px; }
 

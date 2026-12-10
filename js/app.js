@@ -15,6 +15,8 @@ import { montarDuplas, paresRecentes, PORTES } from './duplas.js';
 import { lerDiario } from './diario.js';
 import * as embusen from './embusen.js';
 import { resumoDaTurma, NOMES_SEMANA } from './semana.js';
+import { explicar } from './data/tecnicas.js';
+import * as boneco from './boneco.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -1199,14 +1201,47 @@ function paginaFaixa(nivel, dan) {
     html += `<section class="card secao ${ref ? 'ref' : ''}" style="--cc:${cor}">
       <h3>${esc(meta.titulo)} ${ref ? '<span class="tag">referência</span>' : ''}</h3>
       ${dados.nota ? `<p class="leve">${esc(dados.nota)}</p>` : ''}
-      <ul>${dados.itens.map((it, k) => `<li>${sec === 'poomse' && dados.poomseIds?.[k] && dados.poomseIds.length === dados.itens.length ? `<a href="#/poomse/${dados.poomseIds[k]}">${esc(it)} ${icon('seta')}</a>` : esc(it)}</li>`).join('')}</ul>
+      <ul class="${SECOES_COM_BONECO.has(sec) ? 'tecs' : ''}">${dados.itens.map((it, k) => SECOES_COM_BONECO.has(sec) && explicar(it) ? linhaTecnica(it, f.cor) : `<li>${sec === 'poomse' && dados.poomseIds?.[k] && dados.poomseIds.length === dados.itens.length ? `<a href="#/poomse/${dados.poomseIds[k]}">${esc(it)} ${icon('seta')}</a>` : esc(it)}</li>`).join('')}</ul>
       ${sec === 'poomse' && dados.poomseIds?.length && dados.poomseIds.length !== dados.itens.length ? `<div class="links-poomse">${dados.poomseIds.map((id) => `<a class="link-poomse" href="#/poomse/${id}">${esc(POOMSE[id]?.nome)}</a>`).join('')}</div>` : ''}
       ${sec === 'poomse' && dados.extra?.length ? `<p><b>Poom-se extra:</b> ${dados.extra.map(esc).join(', ')}</p>${dados.extraIds?.length ? `<div class="links-poomse">${dados.extraIds.map((id) => `<a class="link-poomse" href="#/poomse/${id}">${esc(POOMSE[id]?.nome)}</a>`).join('')}</div>` : ''}` : ''}
     </section>`;
   }
   html += '</div>';
+  html += `<p class="dica">${icon('info')}<span><b>Como ler a fala:</b> leia como em português, uma sílaba de cada vez. “R” no começo soa como em “rato”, “gui” como em “guitarra”, “ó” e “ê” abertos. Toque numa técnica para ver o passo a passo.</span></p>`;
   html += alunosNaFaixa(nivel, dan);
-  return { titulo: f.nome, voltar: true, aba: 'curriculo', html };
+  return { titulo: f.nome, voltar: true, aba: 'curriculo', html, depois: () => boneco.montar(document) };
+}
+
+// ---------- técnica com o bonequinho ----------
+const SECOES_COM_BONECO = new Set(['kibon', 'son', 'jaiu_sull', 'bal', 'nolim', 'mit', 'kiokpa']);
+
+function linhaTecnica(nome, cor) {
+  const e = explicar(nome);
+  return `<li><button class="tec" data-act="tec" data-nome="${esc(nome)}" data-cor="${esc(cor)}">
+    <span class="tec-fig" data-tec="${esc(nome)}" data-cor="${esc(cor)}"></span>
+    <span class="tec-txt">
+      <b>${esc(nome)}${e.duvida ? ' <span class="tag aviso">confere</span>' : ''}</b>
+      <span class="tec-pt">${esc(e.pt)}</span>
+      <small class="tec-como">${esc(e.resumo)}</small>
+      <small class="tec-fala"><i>fala</i> ${esc(e.fala)}</small>
+    </span>
+  </button></li>`;
+}
+
+function abrirTecnica(nome, cor) {
+  const e = explicar(nome);
+  if (!e) return;
+  abrirModal(`<div class="tec-modal">
+    <div class="tec-palco" data-tec="${esc(nome)}" data-cor="${esc(cor)}"></div>
+    <button class="tec-vel" data-act="tec-vel" aria-pressed="false">${icon('relogio')}<span>Ver devagar</span></button>
+    <h2>${esc(nome)}</h2>
+    <p class="tec-ko" lang="ko">${esc(e.ko)}</p>
+    <p class="tec-fala-g"><small>Como fala</small><b>${esc(e.fala)}</b></p>
+    <p class="tec-oque"><small>O que é</small>${esc(e.pt)}</p>
+    <h4 class="tec-h">Como se faz</h4>
+    <ol class="tec-passos">${e.como.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
+    ${e.duvida ? `<p class="dica">${icon('info')}<span>O nome desta técnica muda um pouco de escola para escola. O desenho e o texto seguem o jeito mais comum: <b>confere com o jeito da sua escola</b>.</span></p>` : ''}
+  </div>`, (m) => boneco.montar(m));
 }
 
 function alunosNaFaixa(nivel, dan) {
@@ -1794,6 +1829,13 @@ function modalVariosAlunos(t) {
 // ======================= AÇÕES (toques) =======================
 
 const ACOES = {
+  tec: (el) => abrirTecnica(el.dataset.nome, el.dataset.cor),
+  'tec-vel': (el) => {
+    const devagar = el.getAttribute('aria-pressed') !== 'true';
+    el.setAttribute('aria-pressed', devagar);
+    el.querySelector('span').textContent = devagar ? 'Velocidade normal' : 'Ver devagar';
+    boneco.velocidade(el.closest('.modal')?.querySelector('.tec-palco'), devagar ? 0.35 : 1);
+  },
   'mapa-ck': (el) => {
     store.mudar(() => {
       const a = store.aluno(el.dataset.id);

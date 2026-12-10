@@ -1,6 +1,6 @@
 // Service worker: guarda o app no celular para funcionar sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const VERSAO = 'tkd-v8';
+const VERSAO = 'tkd-v9';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -21,6 +21,8 @@ const ARQUIVOS = [
   './js/diario.js',
   './js/embusen.js',
   './js/semana.js',
+  './js/boneco.js',
+  './js/data/tecnicas.js',
   './js/data/curriculo.js',
   './js/data/aulas.js',
   './js/data/poomse.js',
