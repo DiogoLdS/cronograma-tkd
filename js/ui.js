@@ -18,6 +18,7 @@ const IC = {
   curriculo: '<path d="M2.5 9.5h19M2.5 13h19"/><path d="M9.5 8h5v6.5h-5z"/><path d="M10.5 14.5 8 21M13.5 14.5 16.5 20.5"/>',
   mais: '<path d="M4 7h16M4 12h11M4 17h7"/>',
   voltar: '<path d="M15 4.5 7.5 12l7.5 7.5"/>',
+  recado: '<path d="M3.5 10v4h3.2L14 18.5v-13L6.7 10z"/><path d="M17 9.2a3.6 3.6 0 0 1 0 5.6"/><path d="M19.4 6.6a7.4 7.4 0 0 1 0 10.8"/><path d="M6.7 14l1.3 5h2.6l-1-4.2"/>',
   seta: '<path d="M9 4.5 16.5 12 9 19.5"/>',
   baixo: '<path d="M5 9l7 7 7-7"/>',
   add: '<path d="M12 5v14M5 12h14"/>',

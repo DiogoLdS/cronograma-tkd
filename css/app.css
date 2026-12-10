@@ -420,6 +420,25 @@ details[open] > summary .abre { transform: rotate(180deg); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast-selo { flex: none; width: 10px; height: 10px; background: var(--verm); transform: rotate(45deg); }
 
+/* ---------- recados do administrador ---------- */
+.recado { position: relative; margin-bottom: 1rem; padding: 1rem 1rem .7rem; background: var(--cartao); box-shadow: var(--sombra); }
+.recado::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--danch); background-size: 68px 5px; }
+.recado.novo { box-shadow: var(--sombra), 0 0 0 1.5px var(--verm); }
+.rec-cab { display: flex; align-items: center; gap: .8rem; }
+.recado.novo .rec-cab .selo { animation: carimbo .55s var(--mola) both .2s; }
+.rec-cab small { font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--verm); }
+.rec-cab h3 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.08rem; line-height: 1.3; }
+.rec-texto { margin-top: .6rem; font-size: .93rem; line-height: 1.5; }
+.rec-texto p { margin: 0 0 .55rem; }
+.rec-texto a { color: var(--azul); text-decoration: underline; word-break: break-all; }
+.rec-exame { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .5rem 0; padding: .7rem .75rem; background: var(--papel); border-left: 3px solid var(--verm); }
+.rec-exame .ic { width: 22px; height: 22px; color: var(--verm); }
+.rec-exame > span { flex: 1; display: flex; flex-direction: column; min-width: 8rem; }
+.rec-exame small { color: var(--suave); }
+.rec-exame em { font-size: .8rem; font-style: normal; font-weight: 700; color: var(--jade); }
+.rec-exame .btn { min-height: 40px; padding: .4rem .85rem; font-size: .85rem; }
+.abas a.tem-recado::after { content: ""; position: absolute; top: .45rem; left: calc(50% + 8px); width: 8px; height: 8px; background: var(--verm); transform: rotate(45deg); box-shadow: 0 0 0 2px var(--tinta); animation: pulso 1.6s ease-in-out infinite; }
+
 /* ---------- aviso de versão nova (APK) ---------- */
 #aviso-versao {
   position: fixed; left: .6rem; right: .6rem; bottom: calc(4.6rem + var(--safe-b)); z-index: 40;

@@ -38,6 +38,19 @@ Os dados (escolas, turmas, alunos, registros) ficam **só no celular**, e o APK 
    - O site atualiza sozinho (GitHub Pages).
    - O APK novo é gerado em uns 5 minutos pelo GitHub Actions (`.github/workflows/apk.yml`) e aparece na página de downloads.
 
+## Mandar um recado para quem usa o app
+
+Os recados são as **issues** deste repositório no GitHub. Toda issue **aberta** criada pela conta do administrador (DiogoLdS) aparece no app de todo mundo: no início, em Mais → Recados e com um pontinho vermelho na aba Mais.
+
+1. No GitHub (site ou app do celular), abra o repositório **cronograma-tkd** → **Issues** → **New issue**.
+2. **Título** = o título do recado. **Texto** = a mensagem. Links viram clicáveis e `**assim**` fica em negrito.
+3. Para mandar uma **data de exame**, coloque uma linha assim no texto:
+   `Exame: 09/07/2027 Exame de julho 2027`
+   No app aparece o botão **Colocar no app**. Se já existir um exame provisório no mesmo mês, ele é corrigido para a data nova.
+4. **Submit new issue**. O recado chega quando o app abre com internet (o app confere no máximo a cada 3 horas).
+
+Para tirar um recado do ar, é só **fechar** a issue (Close issue).
+
 ## Estrutura
 
 - **App instalável (PWA), sem build:** `index.html`, `manifest.webmanifest`, `sw.js`, `css/app.css`.
@@ -48,6 +61,9 @@ Os dados (escolas, turmas, alunos, registros) ficam **só no celular**, e o APK 
 - **Componentes visuais:**
   - `js/ui.js`: ícones desenhados, carimbos das categorias, faixas desenhadas e folhas que sobem.
   - `js/timer.js`: cronômetro.
+  - `js/perguntas.js`: perguntas que o app faz sobre os alunos e o que cada resposta muda.
+  - `js/recados.js`: recados do administrador (issues do GitHub).
+  - `js/atualizacao.js`: aviso de versão nova do APK.
 - **Dados:**
   - `js/data/curriculo.js`: currículo do PDF por faixa.
   - `js/data/poomse.js`: sequências dos poom-ses.

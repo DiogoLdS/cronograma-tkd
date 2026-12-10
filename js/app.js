@@ -9,6 +9,7 @@ import { hoje, formatar, formatarCurto, diffDias, somarDias, diaSemana, DIAS_SEM
 import * as timer from './timer.js';
 import * as atualizacao from './atualizacao.js';
 import * as perguntas from './perguntas.js';
+import * as recados from './recados.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -115,6 +116,7 @@ function montarPagina(r) {
       case 'timer': return paginaTimer();
       case 'backup': return paginaBackup();
       case 'sobre': return paginaSobre();
+      case 'recados': return paginaRecados();
       default: return { titulo: 'Ops', voltar: true, html: vazio('info', 'Página não encontrada', 'Volte para o início.') };
     }
   } catch (err) {
@@ -141,6 +143,7 @@ function render() {
     elAbas.style.setProperty('--ativa', Math.max(0, idx));
     elAbas.classList.toggle('sem-ativa', idx < 0);
     elAbas.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.aba === pag.aba));
+    elAbas.querySelector('[data-aba="mais"]')?.classList.toggle('tem-recado', recados.naoLidos().length > 0);
     elConteudo.classList.toggle('animar', mudou);
     if (mudou) {
       window.scrollTo(0, 0);
@@ -249,6 +252,8 @@ function paginaInicio() {
       <span><b data-conta="${aulasAteExame}">${aulasAteExame}</b>aulas até lá</span>
     </div>` : ''}
   </section>`;
+
+  html += recados.naoLidos().slice(0, 2).map((r) => cartaoRecado(r, { novo: true })).join('');
 
   if (instalar) html += `<button class="card instalar" data-act="instalar">${icon('instalar')}<span><b>Instalar o app no celular</b><small>Fica com ícone na tela inicial e funciona sem internet.</small></span>${icon('seta')}</button>`;
 
@@ -871,6 +876,7 @@ function listaDicionario() {
 
 function paginaMais() {
   const itens = [
+    ['#/recados', 'recado', 'Recados', recados.naoLidos().length ? `${recados.naoLidos().length === 1 ? '1 novo' : recados.naoLidos().length + ' novos'}` : 'Avisos do administrador', '#c8372d'],
     ['#/painel', 'grafico', 'Painel de alunos', 'Faixas por escola e turma', '#1f4e8c'],
     ['#/exames', 'medalha', 'Exames de faixa', 'Datas de julho e dezembro', '#c23a2c'],
     ['#/folgas', 'sol', 'Feriados e férias', 'Dias sem aula', '#d4742a'],
@@ -881,6 +887,44 @@ function paginaMais() {
   const html = `${instalar ? `<button class="card instalar" data-act="instalar">${icon('instalar')}<span><b>Instalar o app no celular</b><small>Ícone na tela inicial, funciona sem internet.</small></span>${icon('seta')}</button>` : ''}
     <div class="menu stagger">${itens.map(([h, ic, t, d, cor]) => `<a href="${h}" class="menu-item" style="--cc:${cor}"><span class="mi-ic">${icon(ic)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
   return { titulo: 'Mais', html, aba: 'mais' };
+}
+
+// ======================= RECADOS DO ADMINISTRADOR =======================
+
+function cartaoRecado(r, { novo = false } = {}) {
+  const s = store.get();
+  const exames = (r.exames || []).map((e) => {
+    const ja = s.exames.some((x) => x.data === e.data && !x.provisoria);
+    return `<div class="rec-exame">${icon('medalha')}<span><b>${esc(e.nome || 'Exame de faixa')}</b><small>${formatar(e.data, { ano: true })}</small></span>
+      ${ja ? '<em>já está no app</em>' : `<button class="btn btn-acento" data-act="recado-exame" data-data="${e.data}" data-nome="${esc(e.nome)}">Colocar no app</button>`}</div>`;
+  }).join('');
+  return `<article class="recado ${novo ? 'novo' : ''}">
+    <div class="rec-cab"><span class="selo selo-m" style="--cc:var(--verm)" aria-hidden="true"><b>알</b></span><div><small>Recado do administrador · ${formatarCurto(r.data)}</small><h3>${esc(r.titulo)}</h3></div></div>
+    ${r.texto ? `<div class="rec-texto">${recados.textoHtml(r.texto)}</div>` : ''}
+    ${exames}
+    ${novo ? `<button class="btn btn-link" data-act="recado-lido" data-n="${r.n}">${icon('check')}<span>Entendi</span></button>` : ''}
+  </article>`;
+}
+
+function paginaRecados() {
+  const todos = recados.lista();
+  const novos = new Set(recados.naoLidos().map((r) => r.n));
+  let html = `<div class="card explica">${icon('recado')}<p>Avisos que o administrador do app manda para todo mundo que usa: datas de exame, novidades, lembretes. Chegam quando o app abre com internet.</p></div>`;
+  html += todos.length
+    ? `<div class="stagger">${todos.map((r) => cartaoRecado(r, { novo: novos.has(r.n) })).join('')}</div>`
+    : vazio('recado', 'Nenhum recado por enquanto', 'Quando o administrador mandar um aviso, ele aparece aqui e no início.');
+  html += `<button class="btn btn-g" data-act="procurar-recados">${icon('zerar')}<span>Procurar recados agora</span></button>`;
+  return { titulo: 'Recados', voltar: true, aba: 'mais', html };
+}
+
+async function buscarRecados(forcar = false) {
+  try {
+    if (await recados.atualizar({ forcar })) render();
+    return true;
+  } catch (err) {
+    console.warn('recados', err);
+    return false;
+  }
 }
 
 function paginaPainel() {
@@ -1229,6 +1273,38 @@ const ACOES = {
   voltar: () => (pilha.length > 1 ? history.back() : (location.hash = '#/')),
   ir: (el) => (location.hash = el.dataset.h),
   'fechar-modal': () => fecharModal(),
+  'recado-lido': (el) => {
+    recados.marcarLido(Number(el.dataset.n));
+    render();
+  },
+  'procurar-recados': async (el) => {
+    el.disabled = true;
+    const ok = await buscarRecados(true);
+    el.disabled = false;
+    toast(ok ? (recados.lista().length ? 'Recados em dia.' : 'Nenhum recado por enquanto.') : 'Sem internet agora. Tente mais tarde.');
+  },
+  'recado-exame': (el) => {
+    const { data, nome } = el.dataset;
+    let msg = '';
+    store.mudar((s) => {
+      const mesmo = s.exames.find((x) => x.data === data);
+      const prov = s.exames.find((x) => x.provisoria && x.data.slice(0, 7) === data.slice(0, 7));
+      if (mesmo) {
+        mesmo.provisoria = false;
+        if (nome) mesmo.nome = nome;
+        msg = 'Essa data já estava no app. Agora está confirmada.';
+      } else if (prov) {
+        prov.data = data;
+        prov.provisoria = false;
+        if (nome) prov.nome = nome;
+        msg = 'Exame atualizado. O cronograma se reorganizou.';
+      } else {
+        s.exames.push({ id: store.uid(), data, nome: nome || `Exame de ${MESES[Number(data.slice(5, 7)) - 1]} ${data.slice(0, 4)}`, provisoria: false });
+        msg = 'Exame adicionado. O cronograma se reorganizou.';
+      }
+    });
+    toast(msg);
+  },
   'ch-mais': (el) => {
     const box = el.nextElementSibling;
     box.hidden = !box.hidden;
@@ -1769,6 +1845,10 @@ store.aoMudar(() => render());
 pilha.push(rota());
 render();
 document.body.classList.add('pronto');
+
+// Recados do administrador: ao abrir e ao voltar para o app (no máximo a cada 3 horas)
+setTimeout(() => buscarRecados(), 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) buscarRecados(); });
 
 // APK: procura versão nova ao abrir e ao voltar para o app (no máximo a cada 6 horas)
 if (atualizacao.noApk()) {
