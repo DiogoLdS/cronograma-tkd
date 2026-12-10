@@ -1139,3 +1139,42 @@ html[data-dir='fade']::view-transition-new(root) { animation: vt-aparece .35s ea
 .sug-tipo.dst { background: var(--jade); }
 .diario-cit { position: relative; margin: 0 0 1rem; padding: .7rem .9rem .75rem 1.1rem; font-family: var(--serif); font-size: .95rem; font-style: italic; background: var(--cartao); border-left: 3px solid var(--ocre); box-shadow: var(--sombra); cursor: pointer; white-space: pre-line; }
 .diario-cit small { display: block; margin-bottom: .2rem; font-family: var(--sans); font-size: .64rem; font-style: normal; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #8a6a1c; }
+
+/* ---------- poom-se desenhado (embusen) ---------- */
+.embusen { padding: .8rem .8rem .9rem; scroll-margin-top: 5rem; }
+.em-palco { position: relative; margin: 0 -.2rem; background: radial-gradient(120% 90% at 50% 60%, #fffdf6, var(--cartao)); }
+.em-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.em-chao { fill: none; stroke: var(--tinta); stroke-opacity: .16; stroke-width: 9; stroke-linecap: round; }
+.em-frente { font-size: 10px; font-weight: 800; letter-spacing: .2em; fill: var(--suave); }
+.em-ponto { fill: var(--cartao); stroke: var(--linha2); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.em-ponto.on { fill: var(--verm); stroke: var(--verm); }
+.em-feito, .em-novo { fill: none; stroke: var(--verm); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: .75; }
+.em-novo { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.em-novo.traca { animation: em-traco .5s cubic-bezier(.5, 0, .3, 1) both; }
+@keyframes em-traco { from { stroke-dashoffset: 1; } }
+.em-inicio circle { fill: var(--papel); stroke: var(--tinta); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.em-inicio text { font-family: var(--kr); font-size: 9px; fill: var(--tinta); }
+.em-eu { transition: transform .55s var(--mola); }
+.em-rot { transition: transform .45s var(--mola); }
+.em-rot path { fill: var(--tinta); }
+.em-rot circle { fill: var(--tinta); stroke: var(--papel); stroke-width: 2.5; }
+.em-num { font-size: 10px; font-weight: 800; fill: var(--papel); pointer-events: none; }
+.em-kihap { pointer-events: none; transition: transform .55s var(--mola); }
+.em-kihap circle { fill: none; stroke: var(--verm); stroke-width: 2.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.em-kihap text { font-family: var(--kr); font-size: 13px; font-weight: 700; fill: var(--verm); opacity: 0; transform-box: fill-box; transform-origin: center; }
+.em-kihap.on circle { animation: em-onda .9s ease-out .35s both; }
+.em-kihap.on circle + circle { animation-delay: .5s; }
+.em-kihap.on text { animation: em-grito 1.2s var(--pulo) .35s both; }
+@keyframes em-onda { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes em-grito { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 30% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.em-mov { display: flex; align-items: center; gap: .8rem; min-height: 3.6rem; margin-top: .4rem; padding: .55rem .7rem; background: var(--papel); border-left: 4px solid var(--tinta); transition: border-color .3s; }
+.em-mov.kihap-on { border-color: var(--verm); }
+.em-n { flex: none; display: grid; place-items: center; min-width: 2.6rem; height: 2.6rem; padding: 0 .3rem; font-family: var(--serif); font-size: .95rem; font-weight: 700; color: var(--papel); background: var(--tinta); clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%); }
+.em-mov b { display: block; font-family: var(--serif); font-size: 1rem; line-height: 1.25; }
+.em-mov small { color: var(--suave); font-size: .8rem; }
+.em-mov.kihap-on small { color: var(--verm-esc); font-weight: 700; }
+.em-ctrl { display: flex; align-items: center; justify-content: center; gap: .7rem; margin-top: .7rem; }
+.em-ctrl .btn-ic { width: 46px; height: 46px; border: 1.5px solid var(--tinta); }
+.em-vai .ic { transform: scaleX(-1); }
+.movs li[data-i] { cursor: pointer; transition: background .25s; }
+.movs li.on { background: rgba(200, 55, 45, .09); box-shadow: inset 3px 0 0 var(--verm); }

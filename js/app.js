@@ -13,6 +13,7 @@ import * as recados from './recados.js';
 import { PLANO_B, aulaParaPlanoB, adaptarBlocos, duracaoComPlanoB } from './planob.js';
 import { montarDuplas, paresRecentes, PORTES } from './duplas.js';
 import { lerDiario } from './diario.js';
+import * as embusen from './embusen.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -1178,17 +1179,74 @@ function paginaPoomse(id) {
   if (!p) return { titulo: 'Poom-se', voltar: true, html: vazio('curriculo', 'Poom-se não encontrado', '') };
   const blocos = [];
   for (let i = 0; i < p.mov.length; i += 5) blocos.push(p.mov.slice(i, i + 5));
+  const desenho = embusen.temDesenho(id, p.mov);
+  let idx = 0;
   const html = `<blockquote class="citacao">${esc(p.significado)}</blockquote>
+    ${desenho ? `<section class="card embusen">
+      <div class="em-palco">${embusen.desenhoSvg(id)}</div>
+      <div class="em-mov" aria-live="polite"><span class="em-n"></span><div><b class="em-t"></b><small class="em-lado"></small></div></div>
+      <div class="em-ctrl">
+        <button class="btn-ic" data-act="em-volta" aria-label="Movimento anterior">${icon('voltar')}</button>
+        <button class="btn btn-acento em-play" data-act="em-play">${icon('play')}<span>Ver o poom-se</span></button>
+        <button class="btn-ic em-vai" data-act="em-vai" aria-label="Próximo movimento">${icon('voltar')}</button>
+      </div>
+    </section>` : ''}
     <div class="aviso-linha">${icon('pessoa')}<span><b>Jumbi</b>${esc(p.jumbi)}</span></div>
     <div class="stagger">${blocos
       .map((b, k) => `<section class="card bloco">
         <h3>Bloco ${k + 1} <small>movimentos ${esc(b[0].n)} a ${esc(b[b.length - 1].n)}</small></h3>
-        <ol class="movs">${b.map((m) => `<li><span class="mov-n"><span>${esc(m.n)}</span></span><span class="mov-t">${esc(m.t)}</span>${m.k ? '<span class="kihap" title="Kihap">기합</span>' : ''}</li>`).join('')}</ol>
+        <ol class="movs">${b.map((m) => `<li ${desenho ? `data-act="em-ir" data-i="${idx++}"` : ''}><span class="mov-n"><span>${esc(m.n)}</span></span><span class="mov-t">${esc(m.t)}</span>${m.k ? '<span class="kihap" title="Kihap">기합</span>' : ''}</li>`).join('')}</ol>
       </section>`)
       .join('')}</div>
     <div class="aviso-linha">${icon('check')}<span><b>Final</b>${esc(p.fim)}</span></div>
     <p class="dica">Ensine em blocos: 1, depois 1-2, depois 1-2-3 (dica do próprio currículo). “Orun” = direita, “Uen” = esquerda.</p>`;
-  return { titulo: p.nome, voltar: true, aba: 'curriculo', html };
+  return { titulo: p.nome, voltar: true, aba: 'curriculo', html, depois: desenho ? () => emComecar(id) : null };
+}
+
+// ---------- poom-se desenhado ----------
+function emComecar(id) {
+  clearInterval(ui.em?.timer);
+  ui.em = { id, i: -1, timer: null };
+  emIr(-1);
+}
+function emIr(i) {
+  const e = ui.em;
+  const svg = $('.em-svg');
+  if (!e || !svg) return emParar();
+  const movs = POOMSE[e.id].mov;
+  e.i = Math.max(-1, Math.min(movs.length - 1, i));
+  embusen.atualizar(svg, e.id, e.i, movs);
+  const m = movs[e.i];
+  $('.em-n').textContent = m ? m.n : '준비';
+  $('.em-t').textContent = m ? m.t : 'Jumbi · ' + POOMSE[e.id].jumbi;
+  const f = e.i >= 0 ? embusen.EMBUSEN[e.id].pos[e.i].f : 'N';
+  $('.em-lado').textContent = m ? `Virado ${embusen.LADO[f]}${m.k ? ' · KIHAP' : ''}` : 'Virado para a frente, na marca de início';
+  $('.em-mov').classList.toggle('kihap-on', !!m?.k);
+  document.querySelectorAll('.movs li[data-i]').forEach((li) => li.classList.toggle('on', Number(li.dataset.i) === e.i));
+}
+function emParar() {
+  if (ui.em) {
+    clearInterval(ui.em.timer);
+    ui.em.timer = null;
+  }
+  const b = $('.em-play');
+  if (!b || !ui.em) return;
+  const fim = ui.em.i >= POOMSE[ui.em.id].mov.length - 1;
+  b.innerHTML = fim ? `${icon('zerar')}<span>Ver de novo</span>` : `${icon('play')}<span>${ui.em.i >= 0 ? 'Continuar' : 'Ver o poom-se'}</span>`;
+}
+function emTocar() {
+  const e = ui.em;
+  if (!e) return;
+  if (e.timer) return emParar();
+  const total = POOMSE[e.id].mov.length;
+  if (e.i >= total - 1) emIr(-1);
+  $('.em-play').innerHTML = `${icon('pausa')}<span>Pausar</span>`;
+  e.timer = setInterval(() => {
+    if (!$('.em-svg')) return emParar();
+    if (e.i >= total - 1) return emParar();
+    emIr(e.i + 1);
+  }, 1500);
+  emIr(e.i + 1);
 }
 
 function paginaDicionario() {
@@ -1629,6 +1687,20 @@ function modalVariosAlunos(t) {
 // ======================= AÇÕES (toques) =======================
 
 const ACOES = {
+  'em-play': () => emTocar(),
+  'em-vai': () => {
+    emParar();
+    emIr(ui.em.i + 1);
+  },
+  'em-volta': () => {
+    emParar();
+    emIr(ui.em.i - 1);
+  },
+  'em-ir': (el) => {
+    emParar();
+    emIr(Number(el.dataset.i));
+    $('.embusen')?.scrollIntoView({ behavior: reduzMovimento() ? 'auto' : 'smooth', block: 'start' });
+  },
   duplas: (el) => modalDuplas(store.turma(el.dataset.turma), el.dataset.data),
   'duplas-tirar': (el) => {
     const f = ui.duplas.fora;
