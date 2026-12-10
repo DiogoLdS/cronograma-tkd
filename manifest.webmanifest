@@ -1,7 +1,7 @@
 {
-  "name": "Cronograma TKD",
-  "short_name": "TKD Aulas",
-  "description": "Cronograma de aulas de Taekwondo por escola e turma, até os exames de faixa.",
+  "name": "Jumbi",
+  "short_name": "Jumbi",
+  "description": "Jumbi (준비, preparar): as aulas de Taekwondo planejadas por escola e turma, até os exames de faixa.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

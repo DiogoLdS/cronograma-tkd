@@ -1,4 +1,6 @@
-# Cronograma TKD
+# Jumbi (준비)
+
+*Jumbi* é "preparar" em coreano: a voz de comando que abre toda aula e todo poom-se.
 
 App de celular (Android) para planejar as aulas de Taekwondo por **escola → turma → alunos/faixas**, até os exames de faixa de julho e dezembro.
 
@@ -8,7 +10,7 @@ Há dois jeitos, escolha um:
 
 **APK (app Android de verdade)**
 1. No celular, abra a página de downloads do repositório: `…/releases/tag/apk`.
-2. Toque em **CronogramaTKD.apk**. O Android vai pedir para permitir instalar apps "desta fonte" (Chrome ou Arquivos). Permita só para esse caso.
+2. Toque em **Jumbi.apk**. O Android vai pedir para permitir instalar apps "desta fonte" (Chrome ou Arquivos). Permita só para esse caso.
 3. Toque em **Instalar**. Quando sair versão nova, baixe de novo e instale por cima: os dados continuam.
 
 **Pelo navegador (PWA)**

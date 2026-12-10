@@ -262,7 +262,7 @@ function render() {
     elTopo.className = `topo ${pag.voltar ? 'com-voltar' : ''}`;
     elTopo.innerHTML = `
       ${pag.voltar ? `<button class="topo-voltar" data-act="voltar" aria-label="Voltar">${icon('voltar')}</button>` : `<span class="topo-logo">${TAEGUK}</span>`}
-      <h1>${esc(pag.titulo)}</h1>
+      <h1>${esc(pag.titulo)}${pag.hangul ? `<small class="topo-hangul" lang="ko">${pag.hangul}</small>` : ''}</h1>
       ${pag.topo || ''}`;
     elConteudo.innerHTML = pag.html;
     elLeque.querySelectorAll('.dobra').forEach((a) => a.classList.toggle('on', a.dataset.aba === pag.aba));
@@ -405,7 +405,7 @@ function paginaInicio() {
       <p class="leve">O app monta sozinho as aulas até o exame, equilibrando técnica, poom-se, luta, circuito, alongamento e jogos.</p>
       <button class="btn btn-acento btn-g" data-act="nova-escola">${icon('add')}<span>Cadastrar a primeira escola</span></button>
     </section>`;
-    return { titulo: 'Cronograma TKD', html, aba: 'inicio' };
+    return { titulo: 'Jumbi', hangul: '준비', html, aba: 'inicio' };
   }
   if (!s.turmas.length) {
     html += `<div class="card destaque">${icon('turmas')}<div><b>Agora crie a primeira turma</b><p class="leve">Escolha os dias de aula e o app monta o cronograma.</p><button class="btn btn-acento" data-act="nova-turma" data-escola="${s.escolas[0].id}">${icon('add')}<span>Nova turma</span></button></div></div>`;
@@ -443,7 +443,7 @@ function paginaInicio() {
       ${barraFaixas(niveis)}
       ${legendaFaixas(niveis)}
     </a>`;
-  return { titulo: 'Cronograma TKD', html, aba: 'inicio' };
+  return { titulo: 'Jumbi', hangul: '준비', html, aba: 'inicio' };
 }
 
 function statusIcone(ses) {
@@ -1525,7 +1525,7 @@ function paginaSobre() {
     ['Livro “Taekwondo Kids” (EDUCS)', 'https://www.ucs.br/educs/arquivo/ebook/taekwondo-kids-taekwondo-ludico-e-atrativo-para-criancas-6606/'],
     ['MartialTalk: ensinar poom-se para grupos de crianças', 'https://www.martialtalk.com/threads/teaching-poomsae-to-groups-of-children.103914/'],
   ];
-  const html = `<section class="hero hero-mini"><div class="hero-deco">${TAEGUK}</div><p class="hero-sauda">Cronograma TKD</p><p class="hero-linha">Planejamento de aulas de Taekwondo por escola e turma, até os exames de faixa.</p></section>
+  const html = `<section class="hero hero-mini"><div class="hero-deco">${TAEGUK}</div><p class="hero-sauda">Jumbi <span lang="ko">준비</span></p><p class="hero-linha">“Preparar”: a voz de comando que abre toda aula e todo poom-se. Aqui é onde a aula fica pronta, por escola e turma, até os exames de faixa.</p></section>
     <div class="card"><p>Currículo: PDF do Mestre Carlos Pohlmann (5º Dan) / Mestre Teilor Lucas. Faixas na ordem da CBTKD.</p><p class="leve">Funciona sem internet. Nada sai do teu celular.</p></div>
     ${atualizacao.noApk()
       ? `<section class="card versao-card"><h3>Versão do app</h3><p>Este é o app para Android${versaoApp ? `, versão 1.${versaoApp}` : ''}. Quando sair uma versão nova, aparece um aviso embaixo da tela.</p>
@@ -2130,13 +2130,13 @@ const ACOES = {
   'timer-play': () => timer.timerPlay(),
   'timer-reset': () => timer.timerReset(),
   exportar: async () => {
-    const nome = `backup-tkd-${hoje()}.json`;
+    const nome = `backup-jumbi-${hoje()}.json`;
     const cap = window.Capacitor;
     if (cap?.isNativePlatform?.()) {
       // No APK o WebView não baixa arquivos: grava no app e abre o "compartilhar" do Android (Drive, WhatsApp, e-mail...)
       try {
         const { uri } = await cap.nativePromise('Filesystem', 'writeFile', { path: nome, data: store.exportar(), directory: 'CACHE', encoding: 'utf8' });
-        await cap.nativePromise('Share', 'share', { title: 'Backup do Cronograma TKD', files: [uri], dialogTitle: 'Guardar o backup em...' });
+        await cap.nativePromise('Share', 'share', { title: 'Backup do Jumbi', files: [uri], dialogTitle: 'Guardar o backup em...' });
       } catch (err) {
         if (!/cancel/i.test(String(err?.message || err))) toast('Não consegui gerar o backup: ' + (err?.message || err));
       }

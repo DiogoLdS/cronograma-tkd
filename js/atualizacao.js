@@ -4,7 +4,7 @@
 // Se o número do release for maior que o do APK instalado, o app avisa e oferece o download.
 
 const API = 'https://api.github.com/repos/DiogoLdS/cronograma-tkd/releases/tags/apk';
-export const LINK_APK = 'https://github.com/DiogoLdS/cronograma-tkd/releases/download/apk/CronogramaTKD.apk';
+export const LINK_APK = 'https://github.com/DiogoLdS/cronograma-tkd/releases/download/apk/Jumbi.apk';
 const CHAVE = 'tkd-atualizacao';
 const INTERVALO = 6 * 60 * 60 * 1000; // procura no máximo a cada 6 horas
 

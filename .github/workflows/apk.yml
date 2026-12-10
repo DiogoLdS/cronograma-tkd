@@ -1,4 +1,4 @@
-# Gera o APK do Cronograma TKD a cada atualização do app e deixa para baixar em
+# Gera o APK do Jumbi a cada atualização do app e deixa para baixar em
 # https://github.com/<conta>/<repositório>/releases/tag/apk
 name: Gerar APK
 
@@ -66,21 +66,24 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Separar o arquivo
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk CronogramaTKD.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk Jumbi.apk
+          # o mesmo arquivo com o nome antigo: os apps instalados antes da troca de nome procuram por ele
+          cp Jumbi.apk CronogramaTKD.apk
 
       - uses: actions/upload-artifact@v7
         with:
-          name: CronogramaTKD
-          path: CronogramaTKD.apk
+          name: Jumbi
+          path: Jumbi.apk
 
       - name: Publicar para download
         env:
           GH_TOKEN: ${{ github.token }}
           NUMERO: ${{ github.run_number }}
         run: |
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Cronograma TKD para Android" --notes "Abra esta página no celular, toque em CronogramaTKD.apk e depois em Instalar. Cada atualização do app gera um arquivo novo aqui; instalar por cima mantém os dados."
-          gh release upload apk CronogramaTKD.apk --clobber
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Jumbi para Android" --notes "Abra esta página no celular, toque em Jumbi.apk e depois em Instalar. Cada atualização do app gera um arquivo novo aqui; instalar por cima mantém os dados."
+          gh release upload apk Jumbi.apk CronogramaTKD.apk --clobber
           # o app lê o título ("versão 1.N") e a linha "Novidade:" para avisar que tem versão nova
           NOVIDADE="$(git log -1 --format=%s)"
-          printf '%s\n\nNovidade: %s\n' "Abra esta página no celular, toque em CronogramaTKD.apk e depois em Instalar. Instalar por cima mantém os dados." "$NOVIDADE" > notas.txt
-          gh release edit apk --title "Cronograma TKD para Android — versão 1.$NUMERO" --notes-file notas.txt
+          printf '%s\n\nNovidade: %s\n' "Abra esta página no celular, toque em Jumbi.apk e depois em Instalar. Instalar por cima mantém os dados." "$NOVIDADE" > notas.txt
+          gh release edit apk --title "Jumbi para Android — versão 1.$NUMERO" --notes-file notas.txt
