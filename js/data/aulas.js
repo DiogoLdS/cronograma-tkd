@@ -83,6 +83,16 @@ const AQ = {
   ]),
 };
 
+// Plano B “espaço pequeno”: aquecimento sem corrida
+export const AQ_NO_LUGAR = B('aquecimento', 10, 'Aquecimento no lugar (sem corrida)', [
+  SAUDA,
+  'Cada aluno no seu espaço, braços abertos sem encostar no colega.',
+  'Skipping, polichinelo e corrida estacionária: 3 × 30 s.',
+  'Mobilidade articular de baixo para cima (2 min).',
+  'Chutes soltos no lugar: Ap Õligui e Ap Tchagui, 5 de cada perna.',
+  'Base de luta saltitando no lugar e trocando a base (Bacuõ) no sinal: 3 × 20 s.',
+]);
+
 // ---------- físico (5 min) ----------
 const FIS = {
   core: B('fisico', 5, 'Físico: abdômen e tronco', [

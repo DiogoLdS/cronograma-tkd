@@ -10,6 +10,9 @@ import * as timer from './timer.js';
 import * as atualizacao from './atualizacao.js';
 import * as perguntas from './perguntas.js';
 import * as recados from './recados.js';
+import { PLANO_B, aulaParaPlanoB, adaptarBlocos, duracaoComPlanoB } from './planob.js';
+import { montarDuplas, paresRecentes, PORTES } from './duplas.js';
+import { lerDiario } from './diario.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -396,7 +399,7 @@ function paginaInicio() {
   }
   deHoje.sort((a, b) => (a.t.horario || '').localeCompare(b.t.horario || ''));
   html += titulo('Hoje', formatar(h));
-  if (deHoje.length) html += `<div class="linha-tempo stagger">${deHoje.map(({ t, ses }) => sessaoCard(t, ses, true)).join('')}</div>`;
+  if (deHoje.length) html += `<div class="linha-tempo stagger">${deHoje.map(({ t, ses }) => sessaoCard(t, ses, true) + atalhosDaAula(t, ses)).join('')}</div>`;
   else {
     const folga = P.ehFolga(h, null);
     html += `<div class="card nada">${icon(folga ? 'sol' : 'calendario')}<span>${folga ? `${esc(folga)}: sem aula.` : 'Nenhuma turma tem aula hoje.'}</span></div>`;
@@ -431,6 +434,14 @@ function statusIcone(ses) {
   if (ses.hoje) return '<span class="st st-hoje">hoje</span>';
   if (ses.fixada) return `<span class="st st-fix" title="Escolhida por você">${icon('pino')}</span>`;
   return '';
+}
+
+// Botões rápidos da aula de hoje, direto da lista (sem precisar abrir a aula)
+function atalhosDaAula(t, ses) {
+  if (ses.registro?.status === 'nao_teve') return '';
+  const fez = Array.isArray(t.registros?.[ses.data]?.presentes);
+  const b = (act, ic, rot, cls = '') => `<button class="mini-acao ${cls}" data-act="${act}" data-turma="${t.id}" data-data="${ses.data}">${icon(ic)}<span>${rot}</span></button>`;
+  return `<div class="mini-acoes">${b('chamada', fez ? 'check' : 'chamada', fez ? 'Chamada feita' : 'Chamada', fez ? 'ok' : 'pri')}${!ses.registro ? b('plano-b', 'raio', 'Plano B') : b('registrar', 'caneta', 'Como foi')}${b('duplas', 'dividir', 'Duplas')}</div>`;
 }
 
 function sessaoCard(t, ses, mostrarTurma = false) {
@@ -580,7 +591,7 @@ function listaSessoes(t, sess) {
       fase = s.fase;
       html += `<div class="fase fase-${fase}"><b>${P.FASES[fase].nome}</b><span>${esc(P.FASES[fase].desc)}</span></div>`;
     }
-    html += sessaoCard(t, s);
+    html += sessaoCard(t, s) + (s.hoje ? atalhosDaAula(t, s) : '');
   }
   if (aberto) html += '</div>';
   return html;
@@ -710,6 +721,10 @@ function paginaSessao(turmaId, data) {
   if (reg) {
     const txt = { feita: ['check', 'Aula registrada como feita'], prevista: ['relogio', 'Já passou: considerada feita como planejado'], nao_teve: ['x', 'Não teve aula'] }[reg.status];
     html += `<div class="aviso-linha reg-${reg.status}">${icon(txt[0])}<span>${txt[1]}${reg.texto ? `<small>“${esc(reg.texto)}”</small>` : ''}</span></div>`;
+    if (reg.diario) html += `<blockquote class="diario-cit" data-act="diario" data-turma="${t.id}" data-data="${data}"><small>Diário</small>${esc(reg.diario)}</blockquote>`;
+  } else if (planoBDe(t, data)) {
+    const pb = PLANO_B[planoBDe(t, data)];
+    html += `<div class="aviso-linha plano-b">${icon('raio')}<span><b>Plano B: ${esc(pb.nome)}</b><small>${esc(pb.dica)}${planoBDe(t, data) === 'poucos' ? ` <a href="#/turma/${t.id}?aba=alunos">Abrir o checklist</a>` : ''}</small></span><button class="btn-link" data-act="plano-b-desfazer" data-turma="${t.id}" data-data="${data}">Desfazer</button></div>`;
   } else if (ses.fixada) {
     html += `<div class="aviso-linha fixada">${icon('pino')}<span>Você escolheu esta aula.</span><button class="btn-link" data-act="auto" data-turma="${t.id}" data-data="${data}">Voltar ao automático</button></div>`;
   }
@@ -724,6 +739,116 @@ function paginaSessao(turmaId, data) {
   return { titulo: 'Aula', voltar: true, aba: 'turmas', html };
 }
 
+const planoBDe = (t, data) => t.registros?.[data]?.planoB || t.overrides?.[data]?.planoB || null;
+
+function modalPlanoB(t, data) {
+  const atual = planoBDe(t, data);
+  abrirModal(`<h3>Plano B · ${formatar(data)}</h3>
+    <p class="leve">O que mudou hoje? O app adapta a aula e o resto do cronograma se reorganiza sozinho.</p>
+    <div class="grade-pb">${Object.entries(PLANO_B).map(([k, m], i) => `<button class="pb-btn ${atual === k ? 'atual' : ''}" style="--i:${i}" data-act="plano-b-ok" data-m="${k}" data-turma="${t.id}" data-data="${data}">${icon(m.ic)}<b>${esc(m.nome)}</b><small>${esc(m.desc)}</small></button>`).join('')}</div>
+    ${atual ? `<button class="btn btn-g" data-act="plano-b-desfazer" data-turma="${t.id}" data-data="${data}">${icon('zerar')}<span>Voltar à aula original</span></button>` : ''}`);
+}
+
+// Duplas justas para a luta
+function quemEstaNaAula(t, data) {
+  const pres = t.registros?.[data]?.presentes;
+  const ativos = store.alunosAtivos(t.id);
+  return Array.isArray(pres) ? ativos.filter((a) => pres.includes(a.id)) : ativos;
+}
+
+function modalDuplas(t, data) {
+  ui.duplas = { turmaId: t.id, data, fora: new Set(), semente: Date.now() % 100000, rodada: 1, usadas: [] };
+  abrirModal(`<h3>Duplas para a luta</h3>
+    <p class="leve">Parecidos em faixa, porte e idade, sem repetir quem lutou junto nas últimas aulas. Cadastre o porte e o nascimento no aluno para acertar mais.</p>
+    <div class="duplas-corpo"></div>`, () => desenharDuplas());
+}
+
+function desenharDuplas() {
+  const d = ui.duplas;
+  const el = $('.duplas-corpo');
+  if (!d || !el) return;
+  const t = store.turma(d.turmaId);
+  const todos = quemEstaNaAula(t, d.data);
+  const dentro = todos.filter((a) => !d.fora.has(a.id));
+  const recentes = paresRecentes(t, somarDias(d.data, -1));
+  for (const par of d.usadas) for (let x = 0; x < par.length; x++) for (let y = x + 1; y < par.length; y++) {
+    const k = par[x] < par[y] ? par[x] + '|' + par[y] : par[y] + '|' + par[x];
+    recentes.set(k, 4);
+  }
+  const res = montarDuplas(dentro, { recentes, hojeStr: d.data, semente: d.semente + d.rodada * 7919 });
+  d.atual = res.pares.map((p) => p.alunos.map((a) => a.id));
+  guardarDuplas();
+  el.innerHTML = `
+    <details class="quem-luta"><summary>${icon('turmas')}<span>${dentro.length} na luta${d.fora.size ? ` · ${d.fora.size} de fora` : ''}</span>${icon('baixo', 'abre')}</summary>
+      <div class="chips">${todos.map((a) => `<button class="chip-quem ${d.fora.has(a.id) ? 'fora' : ''}" data-act="duplas-tirar" data-id="${a.id}">${faixaPonto(a.nivel)}${esc(a.nome)}</button>`).join('')}</div>
+    </details>
+    <div class="rodada-cab"><b>Rodada ${d.rodada}</b>${d.rodada > 1 ? '<small>trocando os parceiros da rodada anterior</small>' : ''}</div>
+    ${res.pares.length ? `<ol class="duplas reanimar">${res.pares.map((p, i) => `<li class="dupla" style="--i:${i}">
+      <span class="dp-n">${i + 1}</span>
+      <div class="dp-quem">${p.alunos.map((a) => `<span>${faixaSvg(a.nivel, { dan: a.dan })}<b>${esc(a.nome)}</b></span>`).join('<i class="dp-x">×</i>')}</div>
+      <small class="dp-pq">${esc(p.motivos.join(' · '))}${p.semContato ? ' · <b>sem contato</b>' : ''}</small>
+    </li>`).join('')}</ol>` : '<p class="leve">Precisa de pelo menos 2 alunos.</p>'}
+    <div class="linha-botoes">
+      <button class="btn" data-act="duplas-de-novo">${icon('trocar')}<span>Sortear de novo</span></button>
+      <button class="btn btn-acento" data-act="duplas-rodada">${icon('seta')}<span>Próxima rodada</span></button>
+    </div>
+    <p class="leve dp-nota">Branca a amarela lutam sem contato. As duplas ficam guardadas para não repetir na próxima aula.</p>`;
+}
+
+// guarda as rodadas desta aula (as anteriores + a que está na tela) para não repetir na próxima
+function guardarDuplas() {
+  const d = ui.duplas;
+  if (!d?.atual?.length) return;
+  store.mudar(() => {
+    const t = store.turma(d.turmaId);
+    t.duplas ||= {};
+    t.duplas[d.data] = [...d.usadas, ...d.atual];
+    const datas = Object.keys(t.duplas).sort();
+    for (const x of datas.slice(0, Math.max(0, datas.length - 8))) delete t.duplas[x];
+  });
+}
+
+// ---------- diário da aula ----------
+function modalDiario(t, data) {
+  const reg = t.registros?.[data];
+  const ses = P.sessaoEm(t, data);
+  ui.diario = { turmaId: t.id, data, cat: ses?.partes?.[0]?.cat, ultimo: '' };
+  abrirModal(`<h3>Diário · ${formatar(data)}</h3>
+    <p class="leve">Conte como foi a aula do seu jeito. Para falar em vez de digitar, toque no microfone do teclado do celular. O app procura os nomes dos alunos e pergunta o que anotar.</p>
+    <form class="form" data-form="diario" data-turma="${t.id}" data-data="${data}">
+      <textarea name="texto" rows="6" data-diario placeholder="Ex.: A Ana travou no T’eguk Sam Jang de novo. O Bruno mandou muito bem na luta. Caio ficou disperso." autofocus>${esc(reg?.diario || '')}</textarea>
+      <div class="diario-sug"></div>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar diário</span></button>
+    </form>`, () => atualizarDiario(true));
+}
+
+function atualizarDiario(forcar = false) {
+  const d = ui.diario;
+  const campo = $('textarea[data-diario]');
+  const caixa = $('.diario-sug');
+  if (!d || !campo || !caixa) return;
+  const t = store.turma(d.turmaId);
+  const achados = lerDiario(campo.value, store.alunosDaTurma(t.id), d.cat);
+  const chave = JSON.stringify(achados.map((x) => [x.alunoId, x.tipo, x.cat]));
+  if (!forcar && chave === d.ultimo) return;
+  d.ultimo = chave;
+  caixa.innerHTML = achados.length
+    ? `<h4>O app entendeu</h4><p class="leve">Desmarque o que não for para anotar ou corrija o assunto.</p>${achados.map((x, i) => `<label class="sug">
+        <input type="checkbox" name="usar[]" value="${i}" checked>
+        <input type="hidden" name="al_${i}" value="${x.alunoId}"><input type="hidden" name="tp_${i}" value="${x.tipo}">
+        <span class="sug-txt"><b>${esc(x.nome)}</b> <span class="sug-tipo ${x.tipo}">${x.tipo === 'dif' ? 'dificuldade' : 'destaque'}</span> em
+          <select name="cat_${i}">${Object.entries(perguntas.MARCAS).map(([k, m]) => `<option value="${k}" ${k === x.cat ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select>
+          <small>“${esc(x.trecho)}”</small></span>
+      </label>`).join('')}`
+    : '';
+}
+let tDiario = 0;
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('textarea[data-diario]')) return;
+  clearTimeout(tDiario);
+  tDiario = setTimeout(atualizarDiario, 350);
+});
+
 // Botões da aula: ficam no topo, presos embaixo do cabeçalho
 function barraAcoesAula(t, ses, data) {
   const reg = ses.registro;
@@ -737,7 +862,7 @@ function barraAcoesAula(t, ses, data) {
     if (passadoOuHoje) {
       h += b('chamada', 'chamada', fezChamada ? 'Chamada ✓' : 'Chamada', fezChamada ? '' : 'pri');
       h += b('registrar', 'caneta', 'Como foi');
-      h += b('diario', 'dicionario', 'Diário');
+      h += b('diario', 'dicionario', reg?.diario ? 'Diário ✓' : 'Diário');
     }
     if (!reg && data >= hoje()) h += b('plano-b', 'raio', 'Plano B', passadoOuHoje ? '' : 'pri');
     h += b('duplas', 'dividir', 'Duplas');
@@ -810,7 +935,9 @@ function aulaEmBlocos(t, ses, data) {
   const s = store.get();
   const inicio = minutosDe(t.horario);
   const relogio = inicio !== null;
-  const dur = t.duracao || 60;
+  const pb = planoBDe(t, data);
+  const dur = duracaoComPlanoB(t, pb);
+  const blocosDe = (aula) => adaptarBlocos(blocosDaAula(aula), pb);
   const opts = { relogio, hojeAula: data === hoje() };
   const partes = ses.partes.map((p) => ({ p, aula: aulaPorId(p.aulaId, s.aulasCustom) }));
   const base = relogio ? inicio : 0;
@@ -823,7 +950,7 @@ function aulaEmBlocos(t, ses, data) {
       <div class="parte-cab">${selo(p.cat, 'selo-g')}<div><small>Turma toda</small><b>${esc(c.nomeLongo)}</b></div></div>`;
     if (aula) {
       html += cabecaAula(aula, t, data, p);
-      html += `<ol class="linha-aula">${escalar(blocosDaAula(aula), base, dur).map((x) => itemBloco(x, { ...opts, extra: x.b.tipo === 'principal' ? conteudoFaixasHtml(p, t) : '' })).join('')}</ol>`;
+      html += `<ol class="linha-aula">${escalar(blocosDe(aula), base, dur).map((x) => itemBloco(x, { ...opts, extra: x.b.tipo === 'principal' ? conteudoFaixasHtml(p, t) : '' })).join('')}</ol>`;
       html += rodapeAula(aula);
     } else {
       html += (p.texto ? `<p>${esc(p.texto)}</p>` : '') + conteudoFaixasHtml(p, t);
@@ -833,7 +960,7 @@ function aulaEmBlocos(t, ses, data) {
 
   // Turma dividida: aquecimento e volta à calma juntos, o meio em grupos ao mesmo tempo
   const ref = partes.find((x) => x.aula)?.aula;
-  const blRef = ref ? blocosDaAula(ref) : [];
+  const blRef = ref ? blocosDe(ref) : [];
   const total = blRef.reduce((a, b) => a + b.min, 0) || 60;
   const aq = blRef.find((b) => b.tipo === 'aquecimento');
   const ca = blRef.find((b) => b.tipo === 'calma');
@@ -848,7 +975,7 @@ function aulaEmBlocos(t, ses, data) {
       <div class="parte-cab">${selo(p.cat, 'selo-g')}<div><small>Grupo</small><b>${esc(c.nomeLongo)}</b></div></div>
       <div class="faixas-linha">${p.niveis.map((n) => faixaChip(n, { curto: true })).join('')}</div>`;
     if (aula) {
-      const meio = blocosDaAula(aula).filter((b) => b.tipo !== 'aquecimento' && b.tipo !== 'calma');
+      const meio = blocosDe(aula).filter((b) => b.tipo !== 'aquecimento' && b.tipo !== 'calma');
       html += cabecaAula(aula, t, data, p);
       html += `<ol class="linha-aula">${escalar(meio, base + aqMin, dur - aqMin - caMin).map((x) => itemBloco(x, { ...opts, extra: x.b.tipo === 'principal' ? conteudoFaixasHtml(p, t) : '' })).join('')}</ol>`;
       html += rodapeAula(aula);
@@ -1027,7 +1154,23 @@ function paginaFaixa(nivel, dan) {
     </section>`;
   }
   html += '</div>';
+  html += alunosNaFaixa(nivel, dan);
   return { titulo: f.nome, voltar: true, aba: 'curriculo', html };
+}
+
+function alunosNaFaixa(nivel, dan) {
+  const lista = store.get().alunos.filter((a) => store.ativo(a) && a.nivel === nivel && (nivel !== 10 || ((a.dan || 1) >= 2) === (dan >= 2)));
+  if (!lista.length) return '';
+  const itens = checkItensDe(nivel, dan);
+  const ponto = (v) => `<i class="ck ck-${v ?? 'x'}"></i>`;
+  return titulo('Seus alunos nesta faixa', `${lista.length}`) + `<div class="card lista-faixa" style="--n:${itens.length}">
+    <div class="lf-cab"><span></span>${itens.map((k) => `<small>${esc(CHECK_ITENS[k])}</small>`).join('')}</div>
+    ${lista.sort((a, b) => (prontidao(a) ?? -1) - (prontidao(b) ?? -1) || a.nome.localeCompare(b.nome)).map((a) => `<button class="lf-linha" data-act="editar-aluno" data-id="${a.id}">
+      <span class="lf-nome"><b>${esc(a.nome)}</b><small>${esc(store.turma(a.turmaId)?.nome || '')}</small></span>
+      ${itens.map((k) => ponto(a.check?.[k])).join('')}
+    </button>`).join('')}
+    <p class="leve lf-leg">${ponto(2)} domina ${ponto(1)} quase ${ponto(0)} ainda não ${ponto()} sem avaliação · toque no aluno para marcar</p>
+  </div>`;
 }
 
 function paginaPoomse(id) {
@@ -1247,6 +1390,7 @@ function modalAluno(a, turmaId) {
   const nivel = a?.nivel ?? 0;
   const itens = checkItensDe(nivel, a?.dan || 1);
   abrirModal(`<div class="modal-cab">${faixaSvg(nivel, { dan: a?.dan, cls: 'mc-faixa' })}<h3>${a ? esc(a.nome) : 'Novo aluno'}</h3></div>
+    ${a ? atalhosDoAluno(a) : ''}
     <form class="form" data-form="aluno" ${a ? `data-id="${a.id}"` : ''} data-turma="${turmaId || a?.turmaId}">
       <label>Nome<input name="nome" required ${a ? '' : 'autofocus'} value="${esc(a?.nome || '')}"></label>
       <div class="duas">
@@ -1254,7 +1398,10 @@ function modalAluno(a, turmaId) {
         <label class="campo-dan" ${nivel === 10 ? '' : 'hidden'}>Dan<input type="number" name="dan" min="1" max="9" value="${a?.dan || 1}"></label>
       </div>
       <label>Turma<select name="turmaId">${s.turmas.map((t) => `<option value="${t.id}" ${t.id === (a?.turmaId || turmaId) ? 'selected' : ''}>${esc(store.escola(t.escolaId)?.nome || '')} · ${esc(t.nome)}</option>`).join('')}</select></label>
-      <label>Data de nascimento <small>opcional</small><input type="date" name="nascimento" value="${esc(a?.nascimento || '')}"></label>
+      <div class="duas">
+        <label>Nascimento <small>opcional</small><input type="date" name="nascimento" value="${esc(a?.nascimento || '')}"></label>
+        <label>Porte <small>para as duplas</small><select name="porte"><option value="">—</option>${Object.entries(PORTES).map(([v, n]) => `<option value="${v}" ${String(a?.porte || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      </div>
       ${a ? `<label>Situação<select name="status">${[['ativo', 'Treinando'], ['afastado', 'Afastado (lesão, viagem...)'], ['saiu', 'Parou de treinar']].map(([v, n]) => `<option value="${v}" ${(a.status || 'ativo') === v ? 'selected' : ''}>${n}</option>`).join('')}</select><small>Afastados e quem parou saem das contas do cronograma.</small></label>` : ''}
       ${a ? `<fieldset><legend>Checklist do exame · ${esc(FAIXAS[nivel].nome)}</legend>
         ${itens.map((k) => `<div class="tri"><span>${esc(CHECK_ITENS[k])}</span><span class="tri-op">
@@ -1267,6 +1414,17 @@ function modalAluno(a, turmaId) {
     ${a ? fichaAcompanhamento(a) : ''}
     ${a ? `<div class="linha-botoes">${a.nivel < 10 ? `<button class="btn" data-act="promover-um" data-id="${a.id}">${icon('promover')}<span>Passou de faixa</span></button>` : ''}<button class="btn btn-perigo" data-act="excluir-aluno" data-id="${a.id}">${icon('lixo')}<span>Excluir</span></button></div>
     ${a.historico?.length ? `<p class="leve">Histórico: ${a.historico.map((h) => `${formatarCurto(h.data)}/${h.data.slice(2, 4)} ${FAIXAS[h.para].nome}`).join(' · ')}</p>` : ''}` : ''}`);
+}
+
+function atalhosDoAluno(a) {
+  const c = curriculoDe(a.nivel, a.dan || 1);
+  const pid = c.poomse?.poomseIds?.[c.poomse.poomseIds.length - 1];
+  const t = store.turma(a.turmaId);
+  return `<div class="atalhos-aluno">
+    <a href="#/curriculo/${a.nivel}${a.nivel === 10 ? '?dan=' + (a.dan || 1) : ''}">${icon('curriculo')}<span>O que cai no exame</span></a>
+    ${pid ? `<a href="#/poomse/${pid}">${icon('pessoa')}<span>${esc(POOMSE[pid]?.nome || 'Poom-se')}</span></a>` : ''}
+    ${t ? `<a href="#/turma/${t.id}?aba=alunos">${icon('turmas')}<span>${esc(t.nome)}</span></a>` : ''}
+  </div>`;
 }
 
 function fichaAcompanhamento(a) {
@@ -1315,6 +1473,7 @@ function garantirRegistro(t, data, status = 'feita') {
   if (t.registros[data]) return t.registros[data];
   const ses = P.sessaoEm(t, data);
   t.registros[data] = { status, partes: (ses?.partes || []).map(({ niveis, cat, aulaId }) => ({ niveis, cat, aulaId })) };
+  if (t.overrides[data]?.planoB) t.registros[data].planoB = t.overrides[data].planoB;
   delete t.overrides[data];
   return t.registros[data];
 }
@@ -1470,6 +1629,63 @@ function modalVariosAlunos(t) {
 // ======================= AÇÕES (toques) =======================
 
 const ACOES = {
+  duplas: (el) => modalDuplas(store.turma(el.dataset.turma), el.dataset.data),
+  'duplas-tirar': (el) => {
+    const f = ui.duplas.fora;
+    f.has(el.dataset.id) ? f.delete(el.dataset.id) : f.add(el.dataset.id);
+    desenharDuplas();
+    $('.quem-luta')?.setAttribute('open', '');
+  },
+  'duplas-de-novo': () => {
+    ui.duplas.semente += 1;
+    desenharDuplas();
+  },
+  'duplas-rodada': () => {
+    ui.duplas.usadas.push(...ui.duplas.atual);
+    ui.duplas.rodada += 1;
+    desenharDuplas();
+  },
+  diario: (el) => modalDiario(store.turma(el.dataset.turma), el.dataset.data),
+  'plano-b': (el) => modalPlanoB(store.turma(el.dataset.turma), el.dataset.data),
+  'plano-b-ok': (el) => {
+    const m = el.dataset.m;
+    let escolha = null;
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      const data = el.dataset.data;
+      const ses = P.sessaoEm(t, data);
+      const ov = (t.overrides[data] ||= {});
+      if (!ov.planoB) ov.antes = { cat: ov.cat, aulaId: ov.aulaId, divisao: ov.divisao, pular: ov.pular };
+      else Object.assign(ov, { cat: ov.antes?.cat, aulaId: ov.antes?.aulaId, divisao: ov.antes?.divisao });
+      ov.planoB = m;
+      escolha = aulaParaPlanoB(m, t, ses?.partes?.[0]?.cat, ses?.partes?.length === 1 ? ses.partes[0].aulaId : null);
+      if (escolha) {
+        ov.cat = escolha.cat;
+        ov.aulaId = escolha.aulaId;
+        delete ov.divisao;
+      }
+      for (const k of ['cat', 'aulaId', 'divisao', 'pular']) if (ov[k] === undefined) delete ov[k];
+    });
+    fecharModal();
+    toast(escolha ? `Plano B: ${aulaPorId(escolha.aulaId)?.titulo}` : `Plano B: ${PLANO_B[m].nome.toLowerCase()}, aula adaptada`);
+  },
+  'plano-b-desfazer': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      const ov = t.overrides[el.dataset.data];
+      if (!ov) return;
+      const antes = ov.antes || {};
+      delete ov.planoB;
+      delete ov.antes;
+      for (const k of ['cat', 'aulaId', 'divisao', 'pular']) {
+        if (antes[k] === undefined) delete ov[k];
+        else ov[k] = antes[k];
+      }
+      if (!Object.keys(ov).length) delete t.overrides[el.dataset.data];
+    });
+    fecharModal();
+    toast('De volta à aula original');
+  },
   leque: () => (elLeque.classList.contains('aberto') ? fecharLeque() : abrirLeque()),
   'leque-fechar': () => fecharLeque(),
   voltar: () => (pilha.length > 1 ? history.back() : (location.hash = '#/')),
@@ -1757,6 +1973,23 @@ const ACOES = {
 // ======================= FORMULÁRIOS =======================
 
 const FORMS = {
+  diario: (f, d) => {
+    const usar = (d.usar || []).map(Number);
+    const marcas = usar.map((i) => ({ id: d['al_' + i], tipo: d['tp_' + i], cat: d['cat_' + i] })).filter((x) => x.id && x.cat);
+    store.mudar(() => {
+      const t = store.turma(f.dataset.turma);
+      const reg = garantirRegistro(t, f.dataset.data);
+      reg.diario = (d.texto || '').trim();
+      reg.notas ||= {};
+      for (const m of marcas) {
+        const n = (reg.notas[m.id] ||= { dif: [], dst: [] });
+        n[m.tipo] ||= [];
+        if (!n[m.tipo].includes(m.cat)) n[m.tipo].push(m.cat);
+      }
+    });
+    fecharModal();
+    toast(marcas.length ? `Diário salvo · ${plural(marcas.length, 'anotação', 'anotações')} nos alunos` : 'Diário salvo');
+  },
   escola: (f, d) => {
     store.mudar((s) => {
       if (f.dataset.id) store.escola(f.dataset.id).nome = d.nome.trim();
@@ -1806,6 +2039,7 @@ const FORMS = {
       a.dan = nivel === 10 ? Number(d.dan) || 1 : undefined;
       a.turmaId = d.turmaId || f.dataset.turma;
       a.nascimento = d.nascimento || '';
+      a.porte = Number(d.porte) || undefined;
       a.obs = d.obs || '';
       if (d.status && d.status !== (a.status || 'ativo')) {
         a.status = d.status;
