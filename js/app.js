@@ -23,21 +23,132 @@ const ABAS = [
   ['turmas', '/turmas', 'turmas', 'Turmas'],
   ['biblioteca', '/biblioteca', 'aulas', 'Aulas'],
   ['curriculo', '/curriculo', 'curriculo', 'Currículo'],
+  ['timer', '/timer', 'relogio', 'Cronômetro'],
   ['mais', '/mais', 'mais', 'Mais'],
 ];
+// Leque (부채): cada tela é uma dobra do leque, com uma das cinco cores tradicionais
+const COR_DOBRA = ['#c8372d', '#1f4e8c', '#e0a32e', '#2f7a63', '#6a3d7a', '#c8372d'];
+const ABERTURA = 150; // graus do leque aberto
+const anguloDobra = (i) => -ABERTURA / 2 + (ABERTURA / ABAS.length) * (i + 0.5);
+const estiloDobra = (i) => `--a:${anguloDobra(i).toFixed(1)}deg;--k:${Math.abs(i - (ABAS.length - 1) / 2)};--cor:${COR_DOBRA[i]}`;
 const TAEGUK = `<svg class="taeguk" viewBox="0 0 100 100" aria-hidden="true"><path d="M0 50a50 50 0 0 1 100 0 25 25 0 0 1-50 0 25 25 0 0 0-50 0z" fill="var(--verm)"/><path d="M100 50a50 50 0 0 1-100 0 25 25 0 0 1 50 0 25 25 0 0 0 50 0z" fill="var(--azul)"/></svg>`;
 
 const app = document.getElementById('app');
 app.innerHTML = `
   <header class="topo" id="topo"></header>
   <main class="conteudo" id="conteudo"></main>
-  <nav class="abas" id="abas">
-    <span class="abas-ind" aria-hidden="true"></span>
-    ${ABAS.map(([id, h, ic, nome], i) => `<a href="#${h}" data-aba="${id}" style="--k:${i}">${icon(ic)}<span>${nome}</span></a>`).join('')}
-  </nav>`;
+  <div class="leque" id="leque">
+    <div class="leque-fundo" data-act="leque-fechar"></div>
+    <div class="leque-agora" id="leque-agora"></div>
+    <nav class="leque-dobras" aria-label="Telas do app">
+      ${ABAS.map(([id, h, , nome], i) => `<a class="dobra" href="#${h}" data-aba="${id}" aria-label="${nome}" style="${estiloDobra(i)}"><span class="papel"></span><i class="vareta"></i></a>`).join('')}
+      ${ABAS.map(([id, , ic, nome], i) => `<span class="dobra rotulo" data-aba="${id}" aria-hidden="true" style="${estiloDobra(i)}"><span class="dobra-ic">${icon(ic)}<small>${nome}</small></span></span>`).join('')}
+    </nav>
+    <button class="leque-btn" data-act="leque" aria-label="Telas do app" aria-expanded="false"><span class="leque-miolo">${TAEGUK}</span></button>
+    <div class="leque-dica" hidden>Toque no taegeuk para ir às outras telas</div>
+  </div>`;
 const elTopo = $('#topo');
 const elConteudo = $('#conteudo');
-const elAbas = $('#abas');
+const elLeque = $('#leque');
+
+// ======================= LEQUE =======================
+
+function abrirLeque() {
+  $('#leque-agora').innerHTML = agoraHtml();
+  elLeque.classList.add('aberto');
+  elLeque.querySelector('.leque-btn').setAttribute('aria-expanded', 'true');
+  document.body.classList.add('leque-aberto');
+  if (!localStorage.getItem('tkd-dica-leque')) {
+    localStorage.setItem('tkd-dica-leque', '1');
+    elLeque.querySelector('.leque-dica').hidden = true;
+  }
+}
+function fecharLeque() {
+  if (!elLeque.classList.contains('aberto')) return;
+  elLeque.classList.remove('aberto');
+  elLeque.querySelector('.leque-btn').setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('leque-aberto');
+}
+elLeque.addEventListener('click', (e) => {
+  if (e.target.closest('a.dobra, .leque-agora a, .leque-agora [data-act]')) setTimeout(fecharLeque, 10);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') fecharLeque();
+});
+// ao rolar para baixo o botão se recolhe; ao subir, volta
+let yLeque = 0;
+addEventListener('scroll', () => {
+  const y = scrollY;
+  if (Math.abs(y - yLeque) < 12) return;
+  elLeque.classList.toggle('recolhido', y > yLeque && y > 140);
+  yLeque = y;
+}, { passive: true });
+
+// Hora de início e fim de uma turma num dia (em minutos), ou null se não tiver horário
+function janelaDaTurma(t) {
+  const [h, m] = String(t.horario || '').split(':').map(Number);
+  if (!Number.isFinite(h)) return null;
+  const ini = h * 60 + (m || 0);
+  return { ini, fim: ini + (t.duracao || 60) };
+}
+
+// O que importa agora: a aula que está acontecendo ou a próxima, e o que ficou pendente hoje
+function agoraHtml() {
+  const s = store.get();
+  const hj = hoje();
+  const d = new Date();
+  const agoraMin = d.getHours() * 60 + d.getMinutes();
+  const futuras = [];
+  const pendentes = [];
+  for (const t of s.turmas) {
+    for (let i = 0; i < 8; i++) {
+      const dia = somarDias(hj, i);
+      const ses = P.sessaoEm(t, dia);
+      if (!ses || ses.registro?.status === 'nao_teve') continue;
+      const j = janelaDaTurma(t);
+      if (i === 0 && j && agoraMin >= j.fim) {
+        if (!ses.registro && !Array.isArray(t.registros?.[dia]?.presentes)) pendentes.push({ t, dia, ses, j });
+        continue;
+      }
+      futuras.push({ t, dia, ses, j, agora: i === 0 && j && agoraMin >= j.ini });
+      break;
+    }
+  }
+  futuras.sort((a, b) => a.dia.localeCompare(b.dia) || (a.j?.ini ?? 9999) - (b.j?.ini ?? 9999));
+  const quando = (x) => {
+    const hora = x.j ? `${x.t.horario}` : '';
+    if (x.agora) return `Acontecendo agora · até ${String(Math.floor(x.j.fim / 60) % 24).padStart(2, '0')}:${String(x.j.fim % 60).padStart(2, '0')}`;
+    const dd = diffDias(hj, x.dia);
+    const dia = dd === 0 ? 'Hoje' : dd === 1 ? 'Amanhã' : DIAS_SEMANA_LONGO[paraData(x.dia).getDay()].replace(/^./, (c) => c.toUpperCase());
+    return hora ? `${dia} às ${hora}` : dia;
+  };
+  const cartao = (x, rotulo, pendente) => {
+    const cat = x.ses.partes[0]?.cat || 'tecnica';
+    const cats = [...new Set(x.ses.partes.map((p) => CATEGORIAS[p.cat]?.nome))].join(' + ');
+    const hojeOuAntes = x.dia <= hj;
+    const fezChamada = Array.isArray(x.t.registros?.[x.dia]?.presentes);
+    return `<div class="agora-card ${x.agora ? 'ao-vivo' : ''}" style="--cc:${CATEGORIAS[cat].cor}">
+      ${selo(cat, 'selo-m')}
+      <div class="ag-txt"><small>${rotulo}</small><b>${esc(x.t.nome)}</b><span>${esc(store.escola(x.t.escolaId)?.nome || '')} · ${esc(cats)}</span></div>
+      <div class="ag-bts">
+        <a class="ag-bt" href="#/aula/${x.t.id}/${x.dia}">${icon('seta')}<span>Abrir aula</span></a>
+        ${hojeOuAntes && !fezChamada ? `<button class="ag-bt" data-act="chamada" data-turma="${x.t.id}" data-data="${x.dia}">${icon('chamada')}<span>Chamada</span></button>` : ''}
+        ${pendente ? `<button class="ag-bt" data-act="registrar" data-turma="${x.t.id}" data-data="${x.dia}">${icon('caneta')}<span>Como foi</span></button>` : ''}
+      </div>
+    </div>`;
+  };
+  let h = '';
+  if (futuras[0]) h += cartao(futuras[0], quando(futuras[0]));
+  for (const x of pendentes.slice(-1)) h += cartao(x, `Hoje às ${x.t.horario} · ficou sem registro`, true);
+  const nRec = recados.naoLidos().length;
+  const nPerg = perguntas.todasPerguntas().length;
+  const linhas = [];
+  if (nRec) linhas.push(`<a class="ag-linha" href="#/recados">${icon('recado')}<span>${nRec === 1 ? '1 recado novo' : nRec + ' recados novos'}</span></a>`);
+  if (nPerg) linhas.push(`<a class="ag-linha" href="#/">${icon('info')}<span>${nPerg === 1 ? '1 pergunta sobre os alunos' : nPerg + ' perguntas sobre os alunos'}</span></a>`);
+  if (linhas.length) h += `<div class="ag-linhas">${linhas.join('')}</div>`;
+  if (!h && !s.turmas.length) h = `<a class="agora-card vazio" href="#/turmas"><div class="ag-txt"><small>Primeiro passo</small><b>Cadastre uma escola e as turmas</b></div></a>`;
+  return h;
+}
 
 // ======================= VERSÃO NOVA DO APK =======================
 
@@ -139,11 +250,15 @@ function render() {
       <h1>${esc(pag.titulo)}</h1>
       ${pag.topo || ''}`;
     elConteudo.innerHTML = pag.html;
-    const idx = ABAS.findIndex((a) => a[0] === pag.aba);
-    elAbas.style.setProperty('--ativa', Math.max(0, idx));
-    elAbas.classList.toggle('sem-ativa', idx < 0);
-    elAbas.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.aba === pag.aba));
-    elAbas.querySelector('[data-aba="mais"]')?.classList.toggle('tem-recado', recados.naoLidos().length > 0);
+    elLeque.querySelectorAll('.dobra').forEach((a) => a.classList.toggle('on', a.dataset.aba === pag.aba));
+    const temRecado = recados.naoLidos().length > 0;
+    elLeque.querySelector('.leque-btn').classList.toggle('tem-recado', temRecado);
+    elLeque.querySelector('.rotulo[data-aba="mais"]')?.classList.toggle('tem-recado', temRecado);
+    if (mudou) {
+      fecharLeque();
+      elLeque.classList.remove('recolhido');
+    }
+    if (!localStorage.getItem('tkd-dica-leque') && store.get().turmas.length) elLeque.querySelector('.leque-dica').hidden = false;
     elConteudo.classList.toggle('animar', mudou);
     if (mudou) {
       window.scrollTo(0, 0);
@@ -1076,7 +1191,7 @@ function paginaFolgas() {
 }
 
 function paginaTimer() {
-  return { titulo: 'Cronômetro', voltar: true, aba: 'mais', html: timer.telaTimer(ui.timerCfg) };
+  return { titulo: 'Cronômetro', voltar: true, aba: 'timer', html: timer.telaTimer(ui.timerCfg) };
 }
 
 function paginaBackup() {
@@ -1355,6 +1470,8 @@ function modalVariosAlunos(t) {
 // ======================= AÇÕES (toques) =======================
 
 const ACOES = {
+  leque: () => (elLeque.classList.contains('aberto') ? fecharLeque() : abrirLeque()),
+  'leque-fechar': () => fecharLeque(),
   voltar: () => (pilha.length > 1 ? history.back() : (location.hash = '#/')),
   ir: (el) => (location.hash = el.dataset.h),
   'fechar-modal': () => fecharModal(),
