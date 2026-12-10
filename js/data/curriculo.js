@@ -158,7 +158,38 @@ export const CURRICULO_3DAN = {
   mit: { itens: ['Chutes contínuos em Micrõm-Bal com a perna no ar'] },
 };
 
+// Os dans da faixa preta: cada um é uma graduação. O PDF traz o programa até o exame de 3º Dan;
+// daí para cima vale a sequência de poom-se da Kukkiwon (confere com a federação).
+export const DANS = [
+  null,
+  { dan: 1, titulo: 'Kiosannim', tituloPt: 'Professor', rumo: 'Rumo ao 2º Dan' },
+  { dan: 2, titulo: 'Kiosannim', tituloPt: 'Professor', rumo: 'Rumo ao 3º Dan' },
+  { dan: 3, titulo: 'Kiosannim', tituloPt: 'Professor', rumo: 'Rumo ao 4º Dan', poomse: ['Sipjin', 'Jitae'], extra: 'Koryo a Pyongwon' },
+  { dan: 4, titulo: 'Sabominim', tituloPt: 'Mestre', rumo: 'Rumo ao 5º Dan', poomse: ['Chonkwon'], extra: 'Koryo a Jitae' },
+  { dan: 5, titulo: 'Sabominim', tituloPt: 'Mestre', rumo: 'Rumo ao 6º Dan', poomse: ['Hansu'], extra: 'Koryo a Chonkwon' },
+  { dan: 6, titulo: 'Sabominim', tituloPt: 'Mestre', rumo: 'Rumo ao 7º Dan', poomse: ['Ilyo'], extra: 'Koryo a Hansu' },
+  { dan: 7, titulo: 'Kwanjanim', tituloPt: 'Grão-Mestre', rumo: 'Rumo ao 8º Dan', poomse: [], extra: 'Todos os poom-se, de Koryo a Ilyo' },
+  { dan: 8, titulo: 'Kwanjanim', tituloPt: 'Grão-Mestre', rumo: 'Rumo ao 9º Dan', poomse: [], extra: 'Todos os poom-se, de Koryo a Ilyo' },
+  { dan: 9, titulo: 'Kwanjanim', tituloPt: 'Grão-Mestre', rumo: 'Rumo ao 10º Dan', poomse: [], extra: null },
+  { dan: 10, titulo: 'Kwanjanim', tituloPt: 'Grão-Mestre', rumo: 'Graduação máxima', poomse: [], extra: null },
+];
+export const DAN_MAX = 10;
+
+function curriculoDoDan(dan) {
+  const d = DANS[dan];
+  if (dan >= 10) return { poomse: { nota: 'O 10º Dan é dado só como homenagem ou post mortem (currículo).', itens: [] } };
+  if (dan === 9) return { poomse: { nota: 'Do 9º para o 10º Dan não há exame: é homenagem ou post mortem (currículo).', itens: [] } };
+  return {
+    poomse: {
+      nota: `Candidato a ${dan + 1}º Dan. Fora do PDF da escola: sequência da Kukkiwon, confere com a federação.${dan >= 7 ? ' A partir daqui a promoção é por mérito e tempo de dedicação.' : ''}`,
+      itens: d.poomse.length ? d.poomse : ['Revisão de todos os poom-se'],
+      extra: d.extra ? [d.extra] : undefined,
+    },
+  };
+}
+
 export function curriculoDe(nivel, dan = 1) {
+  if (nivel === 10 && dan >= 3) return curriculoDoDan(Math.min(DAN_MAX, dan));
   if (nivel === 10 && dan >= 2) return CURRICULO_3DAN;
   return CURRICULO[nivel] || {};
 }

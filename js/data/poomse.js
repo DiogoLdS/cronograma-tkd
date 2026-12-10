@@ -1709,3 +1709,39 @@ export const POOMSE = {
   "fim": "Kuman Moa Sõgui Uen Kyopson Jumbi Sõgui"
  }
 };
+
+// Do vídeo da Kukkiwon (analisado quadro a quadro): forma do caminho no chão e cuidados de cada parte
+const DOS_VIDEOS = {
+  koryo: {
+    desenho: { letra: '士', nome: 'Seonbi', pt: 'o guerreiro letrado' },
+    dicas: [
+      'Jumbi T’ong-milgui: mãos abertas na frente do baixo-ventre, uma de frente para a outra, como se segurassem uma pedra. Concentra a energia antes e depois do poom-se.',
+      'Parte 1: o Kodup Iõp Tchagui são dois chutes laterais com a mesma perna, o primeiro baixo e o segundo médio, sem apoiar entre eles. Logo em seguida vem o Sonnal Bakat Tchigui.',
+      'Para mudar de direção, gire na sola (bola) do pé que fica de eixo e só depois assente a base.',
+      'Agui Son Kaljebi (mão em V na garganta): o cotovelo levemente dobrado e o punho reto.',
+      'Murup Kokki: as duas mãos puxam a perna do adversário enquanto o joelho sobe. Na Retchiõ Maki o braço do lado da perna da frente cruza por fora.',
+      'Jumõk Pyojõk Jirgui: a palma que serve de alvo fica na altura do plexo solar. Pyon Son Kut Jetchyõ Tchirugui: gire o pulso com a palma para cima e acerte o baixo-ventre.',
+      'Depois do Iõp Tchagui, o calcanhar da perna que chutou toca o chão primeiro.',
+    ],
+  },
+  kumgang: {
+    desenho: { letra: '山', nome: 'San', pt: 'montanha' },
+    dicas: [
+      'Hak Dari Sõgui (base da garça): o pé levantado encosta na parte de dentro do joelho de apoio. Fique firme antes da Kumgang Maki.',
+      'Kundol Tchigui: gire 360° no pé de apoio e caia em Jutchum Sõgui com os dois braços abrindo de uma vez, na altura do ombro.',
+      'Santul Maki (defesa em montanha): um braço faz defesa alta por fora e o outro defesa média por dentro, os dois ao mesmo tempo.',
+      'Os movimentos são lentos e fortes, com respiração longa: a imagem é a de uma montanha que não se mexe.',
+    ],
+  },
+  taebaek: {
+    desenho: { letra: '工', nome: 'Gong', pt: 'o artesão, a ponte entre o céu e a terra' },
+    dicas: [
+      'Bõm Sõgui Sonnal Arê Retchiõ Maki: na base do tigre, com o pé esquerdo na frente, o braço esquerdo cruza por fora.',
+      'Depois do Ap Tchagui, a sola do pé toca o chão primeiro; o corpo de baixo fica firme para manter o equilíbrio no soco duplo.',
+      'Anurõ Jetchyõturõ (soltar o pulso agarrado): puxe a mão para junto do corpo e gire o pulso para escapar; ou soque abrindo caminho, assentando o pé direito.',
+      'Jagun Dol Tchigui: leve o peso para a perna de apoio, termine em Hak Dari Sõgui e só então golpeie. Depois vem o Iõp Tchagui e a cotovelada no alvo da mão.',
+      'Kumgang Montong Maki: a defesa alta e a média saem juntas; o cotovelo do braço que defende fica entre 90° e 120°.',
+    ],
+  },
+};
+for (const [id, extra] of Object.entries(DOS_VIDEOS)) Object.assign(POOMSE[id], extra);

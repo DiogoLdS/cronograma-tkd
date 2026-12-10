@@ -83,7 +83,9 @@ export function faixaSvg(nivel, { dan = null, cls = '' } = {}) {
   const f = FAIXAS[nivel];
   if (!f) return '';
   const borda = nivel === 0 ? '#b7ad9c' : 'rgba(0,0,0,.32)';
-  const listras = nivel === 10 && dan ? Array.from({ length: Math.min(dan, 5) }, (_, k) => `<path d="M${33.2 + k * 1.6} 14.6l1.9 3.9" stroke="#d9a72c" stroke-width="1"/>`).join('') : '';
+  const n = nivel === 10 && dan ? Math.min(dan, 10) : 0;
+  const passo = n > 5 ? 1.05 : 1.6;
+  const listras = Array.from({ length: n }, (_, k) => `<path d="M${(33.2 + k * passo).toFixed(2)} 14.6l1.9 3.9" stroke="#d9a72c" stroke-width="${n > 5 ? 0.75 : 1}"/>`).join('');
   return `<svg class="faixa-svg ${cls}" viewBox="0 0 48 22" aria-hidden="true">
     <path d="M1 7h46v6H1z" fill="${f.cor}" stroke="${borda}" stroke-width=".7"/>
     <path d="M1 9h18M29 9h18M1 11h18M29 11h18" stroke="rgba(0,0,0,.14)" stroke-width=".45"/>

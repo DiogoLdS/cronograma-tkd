@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as P from './planejador.js';
 import { $, esc, icon, selo, faixaChip, faixaPonto, faixaSvg, catChip, barraFaixas, legendaFaixas, toast, abrirModal, fecharModal, confirmar, dadosDoForm, vazio, rosto } from './ui.js';
-import { FAIXAS, SECOES, CHECK_ITENS, checkItensDe, curriculoDe, modoExame, GLOSSARIO, CONTAGEM, ESPIRITO, JURAMENTO, NIVEL_NOMES_DECORADOS } from './data/curriculo.js';
+import { FAIXAS, SECOES, CHECK_ITENS, checkItensDe, curriculoDe, modoExame, GLOSSARIO, CONTAGEM, ESPIRITO, JURAMENTO, NIVEL_NOMES_DECORADOS, DANS, DAN_MAX } from './data/curriculo.js';
 import { POOMSE } from './data/poomse.js';
 import { CATEGORIAS, CATS_ROTACAO, PUBLICOS, aulaPorId, AULAS, TIPOS_BLOCO, blocosDaAula, textoDaAula } from './data/aulas.js';
 import { classificar, aprender, descreverResultado } from './classificador.js';
@@ -1172,7 +1172,7 @@ function paginaCurriculo() {
     <a class="card card-link linha-ic" href="#/dicionario">${icon('dicionario')}<span><b>Dicionário coreano</b><small>Termos, contagem, juramento</small></span>${icon('seta')}</a>
     <div class="lista-faixas stagger">${FAIXAS.map((f) => `<a class="faixa-linha" href="#/curriculo/${f.nivel}">
       ${faixaSvg(f.nivel, { cls: 'fl-svg' })}
-      <span class="fl-nome"><b>${esc(f.nome)}</b><small>${esc(f.gub)}</small></span>
+      <span class="fl-nome"><b>${esc(f.nome)}</b><small>${f.nivel === 10 ? '1º ao 10º Dan' : esc(f.gub)}</small></span>
       <span class="modo ${modoExame(f.nivel) === 'nomes' ? 'nomes' : 'demo'}">${modoExame(f.nivel) === 'nomes' ? 'nomes' : 'mostrada'}</span>
       ${icon('seta')}
     </a>`).join('')}</div>
@@ -1184,12 +1184,15 @@ function paginaFaixa(nivel, dan) {
   const f = FAIXAS[nivel];
   if (!f) return { titulo: 'Faixa', voltar: true, html: '' };
   const c = curriculoDe(nivel, dan);
+  if (nivel === 10) dan = Math.max(1, Math.min(DAN_MAX, dan || 1));
+  const d = nivel === 10 ? DANS[dan] : null;
   let html = `<div class="faixa-banner ${nivel === 0 ? 'branca' : ''}" style="--fc:${f.cor};--ft:${f.texto}">
-      <div><b>${esc(f.nome)}</b><span>${esc(f.gub)}</span></div>
-      ${faixaSvg(nivel, { cls: 'fb-no', dan: nivel === 10 ? (dan >= 2 ? 2 : 1) : null })}
+      <div><b>${esc(f.nome)}${d ? ` · ${dan}º Dan` : ''}</b><span>${d ? `${esc(d.titulo)} (${esc(d.tituloPt)}) · ${esc(d.rumo)}` : esc(f.gub)}</span></div>
+      ${faixaSvg(nivel, { cls: 'fb-no', dan: d ? dan : null })}
     </div>`;
-  if (nivel === 10) html += `<nav class="segmentos"><a href="#/curriculo/10?dan=1" class="${dan < 2 ? 'on' : ''}">Rumo ao 2º Dan</a><a href="#/curriculo/10?dan=2" class="${dan >= 2 ? 'on' : ''}">Rumo ao 3º Dan</a></nav>`;
-  html += `<div class="aviso-linha ${modoExame(nivel) === 'nomes' ? 'modo-nomes' : 'modo-demo'}">${icon(modoExame(nivel) === 'nomes' ? 'dicionario' : 'olho')}<span>${modoExame(nivel) === 'nomes'
+  if (nivel === 10) html += `<nav class="dans" aria-label="Dans da faixa preta">${DANS.slice(1).map((x) => `<a href="#/curriculo/10?dan=${x.dan}" class="${x.dan === dan ? 'on' : ''}" ${x.dan === dan ? 'aria-current="page"' : ''}><b>${x.dan}º</b><small>Dan</small></a>`).join('')}</nav>
+    <p class="dica">${icon('info')}<span>1º a 3º Dan: Kiosannim (professor). 4º a 6º: Sabominim (mestre). 7º para cima: Kwanjanim (grão-mestre). Cada página mostra o que estudar para o próximo dan.</span></p>`;
+  if (!(nivel === 10 && dan >= 3)) html += `<div class="aviso-linha ${modoExame(nivel) === 'nomes' ? 'modo-nomes' : 'modo-demo'}">${icon(modoExame(nivel) === 'nomes' ? 'dicionario' : 'olho')}<span>${modoExame(nivel) === 'nomes'
     ? '<b>Nomes decorados.</b> O examinador fala o nome e o aluno executa. Cobra chutes, poom-se, quebramento e luta, sem técnicas de mão.'
     : '<b>Técnica mostrada.</b> No exame o examinador pode demonstrar a técnica e o aluno repete.'}</span></div>`;
   html += '<div class="stagger">';
@@ -1207,9 +1210,9 @@ function paginaFaixa(nivel, dan) {
     </section>`;
   }
   html += '</div>';
-  html += `<p class="dica">${icon('info')}<span><b>Como ler a fala:</b> leia como em português, uma sílaba de cada vez. “R” no começo soa como em “rato”, “gui” como em “guitarra”, “ó” e “ê” abertos. Toque numa técnica para ver o passo a passo.</span></p>`;
+  if (html.includes('class="tec"')) html += `<p class="dica">${icon('info')}<span><b>Como ler a fala:</b> leia como em português, uma sílaba de cada vez. “R” no começo soa como em “rato”, “gui” como em “guitarra”, “ó” e “ê” abertos. Toque numa técnica para ver o passo a passo.</span></p>`;
   html += alunosNaFaixa(nivel, dan);
-  return { titulo: f.nome, voltar: true, aba: 'curriculo', html, depois: () => boneco.montar(document) };
+  return { titulo: d ? `Preta · ${dan}º Dan` : f.nome, voltar: true, aba: 'curriculo', html, depois: () => { boneco.montar(document); $('.dans .on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); } };
 }
 
 // ---------- técnica com o bonequinho ----------
@@ -1245,7 +1248,7 @@ function abrirTecnica(nome, cor) {
 }
 
 function alunosNaFaixa(nivel, dan) {
-  const lista = store.get().alunos.filter((a) => store.ativo(a) && a.nivel === nivel && (nivel !== 10 || ((a.dan || 1) >= 2) === (dan >= 2)));
+  const lista = store.get().alunos.filter((a) => store.ativo(a) && a.nivel === nivel && (nivel !== 10 || (a.dan || 1) === dan));
   if (!lista.length) return '';
   const itens = checkItensDe(nivel, dan);
   const ponto = (v) => `<i class="ck ck-${v ?? 'x'}"></i>`;
@@ -1276,6 +1279,7 @@ function paginaPoomse(id) {
         <button class="btn-ic em-vai" data-act="em-vai" aria-label="Próximo movimento">${icon('voltar')}</button>
       </div>
     </section>` : ''}
+${p.desenho ? `<div class="poom-desenho"><span class="pd-letra" lang="ko">${p.desenho.letra}</span><span><b>Caminho no chão: ${esc(p.desenho.nome)}</b><small>O poom-se anda no formato do ideograma ${p.desenho.letra} (${esc(p.desenho.pt)}).</small></span></div>` : ''}
     <div class="aviso-linha">${icon('pessoa')}<span><b>Jumbi</b>${esc(p.jumbi)}</span></div>
     <div class="stagger">${blocos
       .map((b, k) => `<section class="card bloco">
@@ -1284,6 +1288,7 @@ function paginaPoomse(id) {
       </section>`)
       .join('')}</div>
     <div class="aviso-linha">${icon('check')}<span><b>Final</b>${esc(p.fim)}</span></div>
+    ${p.dicas?.length ? `<section class="dicas"><h4>${icon('olho')}Cuidados na execução</h4><ul>${p.dicas.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></section>` : ''}
     <p class="dica">Ensine em blocos: 1, depois 1-2, depois 1-2-3 (dica do próprio currículo). “Orun” = direita, “Uen” = esquerda.</p>`;
   return { titulo: p.nome, voltar: true, aba: 'curriculo', html, depois: desenho ? () => emComecar(id) : null };
 }
@@ -1595,7 +1600,7 @@ function modalAluno(a, turmaId) {
       <label>Nome<input name="nome" required ${a ? '' : 'autofocus'} value="${esc(a?.nome || '')}"></label>
       <div class="duas">
         <label>Faixa<select name="nivel" data-act-change="nivel-aluno">${FAIXAS.map((f) => `<option value="${f.nivel}" ${f.nivel === nivel ? 'selected' : ''}>${esc(f.nome)} (${f.gub})</option>`).join('')}</select></label>
-        <label class="campo-dan" ${nivel === 10 ? '' : 'hidden'}>Dan<input type="number" name="dan" min="1" max="9" value="${a?.dan || 1}"></label>
+        <label class="campo-dan" ${nivel === 10 ? '' : 'hidden'}>Dan<input type="number" name="dan" min="1" max="${DAN_MAX}" value="${a?.dan || 1}"></label>
       </div>
       <label>Turma<select name="turmaId">${s.turmas.map((t) => `<option value="${t.id}" ${t.id === (a?.turmaId || turmaId) ? 'selected' : ''}>${esc(store.escola(t.escolaId)?.nome || '')} · ${esc(t.nome)}</option>`).join('')}</select></label>
       <div class="duas">
@@ -1612,8 +1617,8 @@ function modalAluno(a, turmaId) {
       <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
     </form>
     ${a ? fichaAcompanhamento(a) : ''}
-    ${a ? `<div class="linha-botoes">${a.nivel < 10 ? `<button class="btn" data-act="promover-um" data-id="${a.id}">${icon('promover')}<span>Passou de faixa</span></button>` : ''}<button class="btn btn-perigo" data-act="excluir-aluno" data-id="${a.id}">${icon('lixo')}<span>Excluir</span></button></div>
-    ${a.historico?.length ? `<p class="leve">Histórico: ${a.historico.map((h) => `${formatarCurto(h.data)}/${h.data.slice(2, 4)} ${FAIXAS[h.para].nome}`).join(' · ')}</p>` : ''}` : ''}`);
+    ${a ? `<div class="linha-botoes">${a.nivel < 10 || (a.dan || 1) < DAN_MAX ? `<button class="btn" data-act="promover-um" data-id="${a.id}">${icon('promover')}<span>${a.nivel === 10 ? `Passou para o ${(a.dan || 1) + 1}º Dan` : a.nivel === 9 ? 'Passou para a preta' : 'Passou de faixa'}</span></button>` : ''}<button class="btn btn-perigo" data-act="excluir-aluno" data-id="${a.id}">${icon('lixo')}<span>Excluir</span></button></div>
+    ${a.historico?.length ? `<p class="leve">Histórico: ${a.historico.map((h) => `${formatarCurto(h.data)}/${h.data.slice(2, 4)} ${FAIXAS[h.para].nome}${h.dan ? ` ${h.dan}º Dan` : ''}`).join(' · ')}</p>` : ''}` : ''}`);
 }
 
 function atalhosDoAluno(a) {
@@ -1808,11 +1813,28 @@ function modalFolga(f) {
     ${f ? `<button class="btn btn-perigo btn-g" data-act="excluir-folga" data-id="${f.id}">${icon('lixo')}<span>Excluir</span></button>` : ''}`);
 }
 
+// Sobe uma graduação: faixa colorida → próxima faixa; vermelho escuro → preta 1º Dan; preta → próximo dan
+function subirGraduacao(a) {
+  if (a.nivel === 10) {
+    const de = a.dan || 1;
+    if (de >= DAN_MAX) return false;
+    a.dan = de + 1;
+    (a.historico ||= []).push({ data: hoje(), de: 10, para: 10, dan: a.dan });
+  } else {
+    const para = a.nivel + 1;
+    (a.historico ||= []).push({ data: hoje(), de: a.nivel, para, ...(para === 10 ? { dan: 1 } : {}) });
+    a.nivel = para;
+    if (para === 10) a.dan = 1;
+  }
+  a.check = {};
+  return true;
+}
+
 function modalPromover(t) {
-  const als = store.alunosAtivos(t.id).filter((a) => a.nivel < 10);
-  abrirModal(`<h3>Pós-exame</h3><p class="leve">Marque quem passou de faixa. Cada um sobe uma faixa e o checklist zera.</p>
+  const als = store.alunosAtivos(t.id).filter((a) => a.nivel < 10 || (a.dan || 1) < DAN_MAX);
+  abrirModal(`<h3>Pós-exame</h3><p class="leve">Marque quem passou. Cada um sobe uma faixa (a preta sobe um dan) e o checklist zera.</p>
     <form class="form" data-form="promover" data-turma="${t.id}">
-      <div class="lista-check">${als.map((a) => `<label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}"><span class="caixa">${icon('check')}</span><span class="promo">${faixaSvg(a.nivel)}${icon('seta')}${faixaSvg(a.nivel + 1)}</span><span>${esc(a.nome)}</span></label>`).join('')}</div>
+      <div class="lista-check">${als.map((a) => `<label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}"><span class="caixa">${icon('check')}</span><span class="promo">${a.nivel === 10 ? `${faixaSvg(10, { dan: a.dan || 1 })}${icon('seta')}${faixaSvg(10, { dan: (a.dan || 1) + 1 })}<small>${(a.dan || 1) + 1}º Dan</small>` : `${faixaSvg(a.nivel)}${icon('seta')}${faixaSvg(a.nivel + 1, { dan: a.nivel === 9 ? 1 : null })}`}</span><span>${esc(a.nome)}</span></label>`).join('')}</div>
       <button class="btn btn-acento btn-g">${icon('promover')}<span>Promover selecionados</span></button>
     </form>`);
 }
@@ -2059,14 +2081,14 @@ const ACOES = {
     store.mudar((s) => (s.alunos = s.alunos.filter((x) => x.id !== a.id)));
   },
   'promover-um': (el) => {
+    let novo = '';
     store.mudar(() => {
       const a = store.aluno(el.dataset.id);
-      (a.historico ||= []).push({ data: hoje(), de: a.nivel, para: a.nivel + 1 });
-      a.nivel++;
-      a.check = {};
+      subirGraduacao(a);
+      novo = a.nivel === 10 ? `${a.dan}º Dan` : 'Faixa atualizada';
     });
     fecharModal();
-    toast('Parabéns! Faixa atualizada');
+    toast(`Parabéns! ${novo}`);
   },
   promover: (el) => modalPromover(store.turma(el.dataset.turma)),
   'novo-foco': (el) => modalFoco(store.turma(el.dataset.turma)),
@@ -2267,7 +2289,7 @@ const FORMS = {
       if (trocouFaixa) a.check = {};
       a.nome = d.nome.trim();
       a.nivel = nivel;
-      a.dan = nivel === 10 ? Number(d.dan) || 1 : undefined;
+      a.dan = nivel === 10 ? Math.max(1, Math.min(DAN_MAX, Number(d.dan) || 1)) : undefined;
       a.turmaId = d.turmaId || f.dataset.turma;
       a.nascimento = d.nascimento || '';
       a.porte = Number(d.porte) || undefined;
@@ -2289,12 +2311,7 @@ const FORMS = {
   },
   promover: (f, d) => {
     const ids = d.p || [];
-    store.mudar(() => ids.forEach((id) => {
-      const a = store.aluno(id);
-      (a.historico ||= []).push({ data: hoje(), de: a.nivel, para: a.nivel + 1 });
-      a.nivel = Math.min(10, a.nivel + 1);
-      a.check = {};
-    }));
+    store.mudar(() => ids.forEach((id) => subirGraduacao(store.aluno(id))));
     fecharModal();
     toast(`${plural(ids.length, 'aluno promovido', 'alunos promovidos')}. Parabéns!`);
   },

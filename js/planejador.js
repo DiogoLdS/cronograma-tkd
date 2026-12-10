@@ -407,8 +407,9 @@ function rotacionar(lista, inicio, qtd) {
 export function conteudoDaParte(parte, turma) {
   const alunos = store.alunosAtivos(turma.id);
   return parte.niveis.map((nivel) => {
-    const dan = Math.min(...alunos.filter((a) => a.nivel === nivel).map((a) => a.dan || 1), 9) || 1;
-    const c = curriculoDe(nivel, dan);
+    const dan = Math.min(...alunos.filter((a) => a.nivel === nivel).map((a) => a.dan || 1), 10) || 1;
+    // do 3º Dan para cima o PDF só traz poom-se: o treino técnico segue o programa do 3º Dan
+    const c = nivel === 10 && dan >= 3 ? { ...curriculoDe(10, 2), poomse: curriculoDe(10, dan).poomse } : curriculoDe(nivel, dan);
     const rot = parte.rot?.[nivel] || 0;
     const nomes = nivel >= NIVEL_NOMES_DECORADOS;
     const linhas = [];
