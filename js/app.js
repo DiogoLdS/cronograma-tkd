@@ -3,7 +3,7 @@ import * as P from './planejador.js';
 import { $, esc, icon, selo, faixaChip, faixaPonto, faixaSvg, catChip, barraFaixas, legendaFaixas, toast, abrirModal, fecharModal, confirmar, dadosDoForm, vazio, rosto } from './ui.js';
 import { FAIXAS, SECOES, CHECK_ITENS, checkItensDe, curriculoDe, modoExame, GLOSSARIO, CONTAGEM, ESPIRITO, JURAMENTO, NIVEL_NOMES_DECORADOS } from './data/curriculo.js';
 import { POOMSE } from './data/poomse.js';
-import { CATEGORIAS, CATS_ROTACAO, PUBLICOS, aulaPorId, AULAS } from './data/aulas.js';
+import { CATEGORIAS, CATS_ROTACAO, PUBLICOS, aulaPorId, AULAS, TIPOS_BLOCO, blocosDaAula, textoDaAula } from './data/aulas.js';
 import { classificar, aprender, descreverResultado } from './classificador.js';
 import { hoje, formatar, formatarCurto, diffDias, somarDias, diaSemana, DIAS_SEMANA, DIAS_SEMANA_LONGO, MESES, feriadosDoAno, paraData } from './datas.js';
 import * as timer from './timer.js';
@@ -599,72 +599,157 @@ function paginaSessao(turmaId, data) {
     html += `<div class="aviso-linha fixada">${icon('pino')}<span>Você escolheu esta aula.</span><button class="btn-link" data-act="auto" data-turma="${t.id}" data-data="${data}">Voltar ao automático</button></div>`;
   }
 
+  html += barraAcoesAula(t, ses, data);
   if (!cancelada) {
-    if (ses.partes.length > 1) html += `<p class="dica">${icon('dividir')} Turma dividida nesta aula: cada grupo faz uma coisa.</p>`;
-    html += '<div class="stagger">';
-    for (const p of ses.partes) {
-      const aula = aulaPorId(p.aulaId, s.aulasCustom);
-      const cont = P.conteudoDaParte(p, t);
-      const c = CATEGORIAS[p.cat];
-      html += `<section class="parte" style="--cc:${c.cor}">
-        <div class="parte-cab">
-          ${selo(p.cat, 'selo-g')}
-          <div><small>${ses.partes.length > 1 ? 'Grupo' : 'Turma toda'}</small><b>${esc(c.nomeLongo)}</b></div>
-        </div>
-        ${ses.partes.length > 1 ? `<div class="faixas-linha">${p.niveis.map((n) => faixaChip(n, { curto: true })).join('')}</div>` : ''}
-        ${aula ? blocoAula(aula, t, data, p) : p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-        ${cont.some((x) => x.linhas.length) ? `<div class="conteudo-faixas"><h4>Conteúdo por faixa</h4>${cont.map(blocoConteudoFaixa).join('')}</div>` : ''}
-      </section>`;
-    }
-    html += '</div>';
+    html += blocoDeOlho(t, ses);
+    html += aulaEmBlocos(t, ses, data);
+  } else {
+    html += vazio('cancelar', 'Não teve aula neste dia', 'O resto do cronograma já se ajustou.');
   }
-
-  if (!cancelada) {
-    const cats = new Set(ses.partes.map((p) => p.cat));
-    const olho = store.alunosAtivos(t.id).flatMap((a) => (a.atencao || []).map((f) => ({ a, f })));
-    if (olho.length) {
-      olho.sort((x, y) => Number(cats.has(y.f.cat)) - Number(cats.has(x.f.cat)));
-      html += titulo('De olho nesta aula') + `<div class="card olho">${olho.map(({ a, f }) => `<div class="olho-linha ${cats.has(f.cat) || f.cat === 'comportamento' ? 'hoje' : ''}">
-        ${faixaSvg(a.nivel, { dan: a.dan })}<div><b>${esc(a.nome)}</b> <span class="tag" style="color:${perguntas.MARCAS[f.cat]?.cor}">${esc(perguntas.MARCAS[f.cat]?.nome || f.cat)}</span><small>${esc(perguntas.DICA_ATENCAO[f.cat] || '')}</small></div>
-      </div>`).join('')}</div>`;
-    }
-  }
-
-  const passadoOuHoje = data <= hoje();
-  html += titulo('O que fazer') + `<div class="acoes">`;
-  if (!reg) html += `<button class="acao" data-act="trocar-cat" data-turma="${t.id}" data-data="${data}">${icon('trocar')}<span>Trocar categoria<small>ou dividir a turma</small></span></button>`;
-  if (passadoOuHoje) {
-    html += `<button class="acao acao-pri" data-act="registrar" data-turma="${t.id}" data-data="${data}">${icon('caneta')}<span>Registrar como foi<small>feita, outra coisa ou não teve</small></span></button>`;
-    if (!cancelada) {
-      html += `<button class="acao" data-act="chamada" data-turma="${t.id}" data-data="${data}">${icon('chamada')}<span>Chamada<small>opcional</small></span></button>`;
-      html += `<button class="acao" data-act="avaliar" data-turma="${t.id}" data-data="${data}">${icon('sorriso')}<span>Como as faixas foram<small>opcional</small></span></button>`;
-    }
-  } else if (!reg) {
-    html += `<button class="acao" data-act="cancelar-aula" data-turma="${t.id}" data-data="${data}">${icon('cancelar')}<span>Não vai ter<small>o resto se ajusta</small></span></button>`;
-  } else if (cancelada) {
-    html += `<button class="acao" data-act="reg-limpar" data-turma="${t.id}" data-data="${data}">${icon('zerar')}<span>Vai ter aula sim</span></button>`;
-  }
-  html += `<a class="acao" href="#/timer">${icon('relogio')}<span>Cronômetro<small>rounds e circuito</small></span></a></div>`;
   return { titulo: 'Aula', voltar: true, aba: 'turmas', html };
 }
 
-function passos(aula) {
-  const blocos = [['Aquecimento', 'aquecimento', 'aq'], ['Parte principal', 'principal', 'pr'], ['Volta à calma', 'calma', 'vc']];
-  return `<ol class="passos">${blocos
-    .filter(([, k]) => aula[k]?.length)
-    .map(([tit, k, c]) => `<li class="passo ${c}"><h4>${tit}</h4><ul>${aula[k].map((i) => `<li>${esc(i)}</li>`).join('')}</ul></li>`)
-    .join('')}</ol>
+// Botões da aula: ficam no topo, presos embaixo do cabeçalho
+function barraAcoesAula(t, ses, data) {
+  const reg = ses.registro;
+  const cancelada = reg?.status === 'nao_teve';
+  const passadoOuHoje = data <= hoje();
+  const fezChamada = Array.isArray(reg?.presentes);
+  const b = (act, ic, rot, extra = '') => `<button class="ba ${extra}" data-act="${act}" data-turma="${t.id}" data-data="${data}">${icon(ic)}<span>${rot}</span></button>`;
+  let h = '';
+  if (cancelada) h += b('reg-limpar', 'zerar', 'Vai ter aula sim', 'pri');
+  else {
+    if (passadoOuHoje) {
+      h += b('chamada', 'chamada', fezChamada ? 'Chamada ✓' : 'Chamada', fezChamada ? '' : 'pri');
+      h += b('registrar', 'caneta', 'Como foi');
+      h += b('diario', 'dicionario', 'Diário');
+    }
+    if (!reg && data >= hoje()) h += b('plano-b', 'raio', 'Plano B', passadoOuHoje ? '' : 'pri');
+    h += b('duplas', 'dividir', 'Duplas');
+    if (!reg) h += b('trocar-cat', 'trocar', 'Trocar');
+    if (passadoOuHoje) h += b('avaliar', 'sorriso', 'Faixas');
+    if (!passadoOuHoje && !reg) h += b('cancelar-aula', 'cancelar', 'Não vai ter');
+  }
+  h += `<a class="ba" href="#/timer">${icon('relogio')}<span>Cronômetro</span></a>`;
+  return `<nav class="barra-aula" aria-label="Ações da aula">${h}</nav>`;
+}
+
+function blocoDeOlho(t, ses) {
+  const cats = new Set(ses.partes.map((p) => p.cat));
+  const olho = store.alunosAtivos(t.id).flatMap((a) => (a.atencao || []).map((f) => ({ a, f })));
+  if (!olho.length) return '';
+  olho.sort((x, y) => Number(cats.has(y.f.cat)) - Number(cats.has(x.f.cat)));
+  return titulo('De olho nesta aula') + `<div class="card olho">${olho.map(({ a, f }) => `<div class="olho-linha ${cats.has(f.cat) || f.cat === 'comportamento' ? 'hoje' : ''}">
+    ${faixaSvg(a.nivel, { dan: a.dan })}<div><b>${esc(a.nome)}</b> <span class="tag" style="color:${perguntas.MARCAS[f.cat]?.cor}">${esc(perguntas.MARCAS[f.cat]?.nome || f.cat)}</span><small>${esc(perguntas.DICA_ATENCAO[f.cat] || '')}</small></div>
+  </div>`).join('')}</div>`;
+}
+
+// ---------- aula em blocos, com o horário de verdade ----------
+
+const minutosDe = (h) => {
+  const [a, b] = String(h || '').split(':').map(Number);
+  return Number.isFinite(a) ? a * 60 + (b || 0) : null;
+};
+const hhmm = (m) => {
+  const x = Math.round(m);
+  return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+};
+function escalar(blocos, inicio, duracao) {
+  const total = blocos.reduce((s, b) => s + b.min, 0) || 1;
+  let acc = 0;
+  return blocos.map((b) => {
+    const de = inicio + (acc * duracao) / total;
+    acc += b.min;
+    return { b, de, ate: inicio + (acc * duracao) / total };
+  });
+}
+
+function itemBloco({ b, de, ate }, { relogio, hojeAula, extra = '' }) {
+  const tb = TIPOS_BLOCO[b.tipo] || TIPOS_BLOCO.principal;
+  const dur = Math.round(ate - de);
+  return `<li class="bl bl-${b.tipo}" style="--bc:${tb.cor}" ${relogio && hojeAula ? `data-de="${Math.round(de)}" data-ate="${Math.round(ate)}"` : ''}>
+    <div class="bl-hora">${relogio ? `<b>${hhmm(de)}</b>` : ''}<small>${dur} min</small></div>
+    <div class="bl-corpo"><span class="bl-tipo">${esc(tb.nome)}</span><h4>${esc(b.nome)}</h4>
+      <ul>${b.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${extra}</div>
+  </li>`;
+}
+
+function rodapeAula(aula) {
+  return `${aula.corrigir?.length ? `<details class="corrigir"><summary>${icon('olho')}<span>O que corrigir</span>${icon('baixo', 'abre')}</summary><ul>${aula.corrigir.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
     ${aula.dicas?.length ? `<div class="dicas"><h4>${icon('estrela')}Dicas</h4><ul>${aula.dicas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : ''}`;
 }
 
-function blocoAula(aula, t, data, parte) {
+function cabecaAula(aula, t, data, parte) {
   const podeTrocar = !store.turma(t.id).registros?.[data];
-  return `<div class="aula">
-    <div class="aula-tit"><h3>${esc(aula.titulo)}</h3>${podeTrocar ? `<button class="btn-ic" data-act="outra-aula" data-turma="${t.id}" data-data="${data}" data-cat="${parte.cat}" aria-label="Escolher outra aula">${icon('trocar')}</button>` : ''}</div>
-    <p class="leve">${esc(aula.resumo || '')}</p>
-    ${aula.material && aula.material !== 'Nenhum' ? `<p class="meta">${icon('aulas')}<span>${esc(aula.material)}</span></p>` : ''}
-    <details open><summary>Passo a passo ${icon('baixo', 'abre')}</summary>${passos(aula)}</details>
-  </div>`;
+  return `<div class="aula-tit"><h3>${esc(aula.titulo)}</h3>${podeTrocar ? `<button class="btn-ic" data-act="outra-aula" data-turma="${t.id}" data-data="${data}" data-cat="${parte.cat}" aria-label="Escolher outra aula">${icon('trocar')}</button>` : ''}</div>
+    ${aula.objetivo ? `<p class="objetivo"><b>Objetivo</b> ${esc(aula.objetivo)}</p>` : `<p class="leve">${esc(aula.resumo || '')}</p>`}
+    ${aula.material && aula.material !== 'Nenhum' ? `<p class="meta">${icon('aulas')}<span>${esc(aula.material)}</span></p>` : ''}`;
+}
+
+function conteudoFaixasHtml(p, t) {
+  const cont = P.conteudoDaParte(p, t);
+  return cont.some((x) => x.linhas.length) ? `<div class="conteudo-faixas"><h4>Conteúdo por faixa</h4>${cont.map(blocoConteudoFaixa).join('')}</div>` : '';
+}
+
+function aulaEmBlocos(t, ses, data) {
+  const s = store.get();
+  const inicio = minutosDe(t.horario);
+  const relogio = inicio !== null;
+  const dur = t.duracao || 60;
+  const opts = { relogio, hojeAula: data === hoje() };
+  const partes = ses.partes.map((p) => ({ p, aula: aulaPorId(p.aulaId, s.aulasCustom) }));
+  const base = relogio ? inicio : 0;
+  let html = '';
+
+  if (partes.length === 1) {
+    const { p, aula } = partes[0];
+    const c = CATEGORIAS[p.cat];
+    html += `<section class="parte" style="--cc:${c.cor}">
+      <div class="parte-cab">${selo(p.cat, 'selo-g')}<div><small>Turma toda</small><b>${esc(c.nomeLongo)}</b></div></div>`;
+    if (aula) {
+      html += cabecaAula(aula, t, data, p);
+      html += `<ol class="linha-aula">${escalar(blocosDaAula(aula), base, dur).map((x) => itemBloco(x, { ...opts, extra: x.b.tipo === 'principal' ? conteudoFaixasHtml(p, t) : '' })).join('')}</ol>`;
+      html += rodapeAula(aula);
+    } else {
+      html += (p.texto ? `<p>${esc(p.texto)}</p>` : '') + conteudoFaixasHtml(p, t);
+    }
+    return html + '</section>';
+  }
+
+  // Turma dividida: aquecimento e volta à calma juntos, o meio em grupos ao mesmo tempo
+  const ref = partes.find((x) => x.aula)?.aula;
+  const blRef = ref ? blocosDaAula(ref) : [];
+  const total = blRef.reduce((a, b) => a + b.min, 0) || 60;
+  const aq = blRef.find((b) => b.tipo === 'aquecimento');
+  const ca = blRef.find((b) => b.tipo === 'calma');
+  const aqMin = aq ? (aq.min * dur) / total : 0;
+  const caMin = ca ? (ca.min * dur) / total : 0;
+  html += `<p class="dica">${icon('dividir')} Turma dividida: aquecimento e volta à calma juntos; no meio, cada grupo faz uma coisa ao mesmo tempo.</p>`;
+  if (aq) html += `<section class="parte junto"><div class="parte-cab"><span class="selo selo-g" style="--cc:var(--ocre)"><b>함</b></span><div><small>Todos juntos</small><b>Começo da aula</b></div></div><ol class="linha-aula">${itemBloco({ b: aq, de: base, ate: base + aqMin }, opts)}</ol></section>`;
+  html += '<div class="grupos">';
+  for (const { p, aula } of partes) {
+    const c = CATEGORIAS[p.cat];
+    html += `<section class="parte" style="--cc:${c.cor}">
+      <div class="parte-cab">${selo(p.cat, 'selo-g')}<div><small>Grupo</small><b>${esc(c.nomeLongo)}</b></div></div>
+      <div class="faixas-linha">${p.niveis.map((n) => faixaChip(n, { curto: true })).join('')}</div>`;
+    if (aula) {
+      const meio = blocosDaAula(aula).filter((b) => b.tipo !== 'aquecimento' && b.tipo !== 'calma');
+      html += cabecaAula(aula, t, data, p);
+      html += `<ol class="linha-aula">${escalar(meio, base + aqMin, dur - aqMin - caMin).map((x) => itemBloco(x, { ...opts, extra: x.b.tipo === 'principal' ? conteudoFaixasHtml(p, t) : '' })).join('')}</ol>`;
+      html += rodapeAula(aula);
+    } else html += (p.texto ? `<p>${esc(p.texto)}</p>` : '') + conteudoFaixasHtml(p, t);
+    html += '</section>';
+  }
+  html += '</div>';
+  if (ca) html += `<section class="parte junto"><div class="parte-cab"><span class="selo selo-g" style="--cc:var(--jade)"><b>함</b></span><div><small>Todos juntos</small><b>Fim da aula</b></div></div><ol class="linha-aula">${itemBloco({ b: ca, de: base + dur - caMin, ate: base + dur }, opts)}</ol></section>`;
+  return html;
+}
+
+// Biblioteca: a mesma linha do tempo, sem relógio
+function passos(aula) {
+  return `${aula.objetivo ? `<p class="objetivo"><b>Objetivo</b> ${esc(aula.objetivo)}</p>` : ''}
+    <ol class="linha-aula">${escalar(blocosDaAula(aula), 0, blocosDaAula(aula).reduce((a, b) => a + b.min, 0)).map((x) => itemBloco(x, { relogio: false })).join('')}</ol>
+    ${rodapeAula(aula)}`;
 }
 
 function blocoConteudoFaixa(c) {
@@ -699,7 +784,7 @@ function listaBiblioteca() {
   let lista = [...(s.aulasCustom || []), ...AULAS];
   if (ui.filtroBib === 'minhas') lista = s.aulasCustom || [];
   else if (ui.filtroBib !== 'todas') lista = lista.filter((a) => a.cat === ui.filtroBib);
-  if (busca) lista = lista.filter((a) => (a.titulo + ' ' + (a.resumo || '') + ' ' + (a.principal || []).join(' ')).toLowerCase().includes(busca));
+  if (busca) lista = lista.filter((a) => textoDaAula(a).toLowerCase().includes(busca));
   if (!lista.length) return vazio('aulas', 'Nada por aqui', ui.filtroBib === 'minhas' ? 'Escreva uma aula sua: o app identifica sozinho a categoria.' : 'Tente outro filtro.');
   return lista
     .map((a) => `<a class="card aula-card ${ocultas.includes(a.id) ? 'oculta' : ''}" style="--cc:${CATEGORIAS[a.cat].cor}" href="#/biblioteca/${encodeURIComponent(a.id)}">
@@ -1845,6 +1930,15 @@ store.aoMudar(() => render());
 pilha.push(rota());
 render();
 document.body.classList.add('pronto');
+
+// Aula de hoje: destaca o bloco que está acontecendo agora
+function marcarAgora() {
+  const d = new Date();
+  const m = d.getHours() * 60 + d.getMinutes();
+  document.querySelectorAll('.bl[data-de]').forEach((el) => el.classList.toggle('agora', m >= Number(el.dataset.de) && m < Number(el.dataset.ate)));
+}
+setInterval(marcarAgora, 30000);
+new MutationObserver(marcarAgora).observe(elConteudo, { childList: true });
 
 // Recados do administrador: ao abrir e ao voltar para o app (no máximo a cada 3 horas)
 setTimeout(() => buscarRecados(), 1500);

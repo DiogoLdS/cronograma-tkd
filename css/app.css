@@ -652,16 +652,67 @@ details[open] > summary .abre { transform: rotate(180deg); }
 .aula-tit h3 { font-family: var(--serif); font-size: 1.14rem; padding-top: .35rem; }
 .aula .meta { margin: .1rem 0 .3rem; }
 .aula details > summary, .parte > details > summary { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta2); }
-.passos { position: relative; list-style: none; margin: .2rem 0 .4rem; padding: 0; }
-.passo { position: relative; margin: 0; padding: 0 0 .7rem 1.6rem; }
-.passo::before { content: ''; position: absolute; left: 0; top: .3rem; width: 10px; height: 10px; background: var(--cc, var(--tinta)); transform: rotate(45deg); }
-.passo.aq::before { background: var(--ocre); }
-.passo.vc::before { background: var(--jade); }
-.passo::after { content: ''; position: absolute; left: 4px; top: 1.15rem; bottom: .1rem; width: 2px; background: var(--linha); }
-.passo:last-child::after { display: none; }
-.passo h4 { margin: 0 0 .25rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); }
-.passo ul { margin: 0; padding-left: 1rem; }
-.passo li { margin: .28rem 0; font-size: .93rem; }
+/* barra de ações da aula, presa embaixo do topo */
+.barra-aula {
+  position: sticky; top: calc(3.6rem + var(--safe-t)); z-index: 20;
+  display: flex; gap: .45rem; margin: -.35rem -1rem 1rem; padding: .55rem 1rem .6rem;
+  overflow-x: auto; scrollbar-width: none;
+  background: linear-gradient(var(--papel) 82%, rgba(244, 237, 225, 0));
+}
+.barra-aula::-webkit-scrollbar { display: none; }
+.ba {
+  display: flex; align-items: center; gap: .4rem; flex: none;
+  padding: .5rem .85rem .5rem .7rem; font-size: .86rem; font-weight: 700; white-space: nowrap;
+  color: var(--tinta); background: var(--cartao); border: 1px solid var(--linha2); border-radius: 2px;
+  box-shadow: 0 2px 0 var(--linha2); cursor: pointer; transition: transform .2s var(--pulo);
+}
+.ba .ic { width: 19px; height: 19px; color: var(--azul); }
+.ba:active { transform: translateY(2px); box-shadow: none; }
+.ba.pri { color: var(--papel); background: var(--tinta); border-color: var(--tinta); box-shadow: 0 2px 0 #000; }
+.ba.pri .ic { color: #ff8f7f; }
+
+.objetivo { margin: .25rem 0 .5rem; padding: .5rem .7rem; font-size: .92rem; background: var(--papel); border-left: 3px solid var(--cc, var(--tinta)); }
+.objetivo b { display: block; font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cc, var(--suave)); }
+
+/* linha do tempo da aula: horário à esquerda, bloco à direita */
+.linha-aula { list-style: none; margin: .7rem 0 .4rem; padding: 0; }
+.bl { position: relative; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .7rem; margin: 0; }
+.bl-hora { display: flex; flex-direction: column; align-items: flex-end; padding-top: .1rem; text-align: right; }
+.bl-hora b { font-family: var(--serif); font-size: 1rem; font-variant-numeric: tabular-nums lining-nums; }
+.bl-hora small { font-size: .7rem; color: var(--suave); white-space: nowrap; }
+.bl-corpo { position: relative; padding: 0 0 1rem 1.15rem; border-left: 2px solid var(--linha); }
+.bl:last-child .bl-corpo { border-left-color: transparent; padding-bottom: .2rem; }
+.bl-corpo::before {
+  content: ''; position: absolute; left: -7px; top: .25rem; width: 12px; height: 12px;
+  background: var(--bc); transform: rotate(45deg); box-shadow: 0 0 0 3px var(--cartao);
+}
+.bl-tipo { font-size: .62rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--bc); }
+.bl-corpo h4 { margin: .05rem 0 .3rem; font-family: var(--serif); font-size: 1.02rem; }
+.bl-corpo ul { margin: 0; padding-left: 1rem; }
+.bl-corpo li { margin: .3rem 0; font-size: .93rem; }
+.bl-corpo li::marker { color: var(--bc); }
+.bl-corpo .conteudo-faixas { margin-top: .7rem; }
+.bl-corpo .cf-linha { grid-template-columns: minmax(0, 1fr); gap: 0; margin: .3rem 0; }
+.bl-corpo .cf-linha b { padding-top: 0; }
+.bl.agora .bl-corpo::before { animation: brilho-bl 1.6s ease-in-out infinite; }
+@keyframes brilho-bl { 50% { box-shadow: 0 0 0 3px var(--cartao), 0 0 0 7px color-mix(in srgb, var(--bc) 35%, transparent); } }
+.bl.agora .bl-corpo { background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 10%, transparent), transparent 70%); }
+.bl.agora .bl-hora b::after { content: 'agora'; display: block; margin-top: .15rem; padding: .05rem .3rem; font-family: var(--sans); font-size: .58rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #fff; background: var(--verm); }
+
+.corrigir { margin-top: .6rem; padding: .55rem .8rem; background: rgba(200, 55, 45, .07); border-left: 3px solid var(--verm); }
+.corrigir > summary { display: flex; align-items: center; gap: .4rem; list-style: none; font-size: .74rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--verm-esc); cursor: pointer; }
+.corrigir > summary::-webkit-details-marker { display: none; }
+.corrigir > summary .ic { width: 17px; height: 17px; }
+.corrigir > summary .abre { margin-left: auto; transition: transform .3s var(--mola); }
+.corrigir[open] > summary .abre { transform: rotate(180deg); }
+.corrigir ul { margin: .4rem 0 0; padding-left: 1rem; font-size: .9rem; }
+
+/* turma dividida */
+.parte.junto { border-top: 0; background: transparent; box-shadow: none; padding: .2rem 0; }
+.parte.junto .linha-aula { margin-top: .3rem; }
+.grupos { display: grid; gap: 1.1rem; margin: .3rem 0 1.1rem; }
+.grupos .parte { margin: 0; }
+@media (min-width: 900px) { .grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dicas { margin-top: .5rem; padding: .65rem .85rem; background: rgba(224, 163, 46, .13); border-left: 3px solid var(--ocre); }
 .dicas h4 { display: flex; align-items: center; gap: .35rem; margin: 0 0 .25rem; font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: #8a6a1c; }
 .dicas h4 .ic { width: 16px; height: 16px; }
