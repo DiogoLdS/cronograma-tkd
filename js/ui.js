@@ -33,6 +33,7 @@ const IC = {
   chamada: '<path d="M8 4.5H5.5V21h13V4.5H16"/><path d="M8 3h8v3H8z"/><path d="M8.5 13l2.3 2.3L15.5 10.5"/>',
   trocar: '<path d="M4 8.5h14.5l-3.5-3.5M20 15.5H5.5l3.5 3.5"/>',
   dividir: '<path d="M12 21v-7.5M12 13.5 5.5 4M12 13.5 18.5 4M5.5 4v4M5.5 4h4M18.5 4v4M18.5 4h-4"/>',
+  espelho: '<path d="M12 3v18M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
   pino: '<path d="M9 3.5h6l-1 5.5 3.5 3.5h-11L10 9z"/><path d="M12 12.5V21"/>',
   baixar: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>',
   subir: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/>',

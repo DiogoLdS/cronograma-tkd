@@ -1,6 +1,6 @@
 // Service worker: guarda o app no celular para funcionar sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const VERSAO = 'tkd-v11';
+const VERSAO = 'tkd-v12';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const ARQUIVOS = [
   './js/embusen.js',
   './js/semana.js',
   './js/boneco.js',
+  './js/relatorio.js',
   './js/data/tecnicas.js',
   './js/data/curriculo.js',
   './js/data/aulas.js',
@@ -33,7 +34,8 @@ const ARQUIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  // cache: 'reload' busca da rede de verdade: evita misturar arquivo novo com arquivo velho guardado pelo navegador
+  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

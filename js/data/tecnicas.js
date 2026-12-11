@@ -14,12 +14,12 @@ function t(chaves, d) {
 
 // ---------- bases ----------
 const BASES = {
-  apkubi: { pt: 'em base longa', como: 'Base longa (Ap Kubi): joelho da frente dobrado em cima do pé, perna de trás esticada, pé de trás virado uns 30°.' },
-  tuitkubi: { pt: 'em base recuada', como: 'Base recuada (Tuit Kubi): pés em L, uns dois pés de distância, quase todo o peso na perna de trás, com o joelho de trás dobrado.' },
-  jutchum: { pt: 'em base de cavaleiro', como: 'Base de cavaleiro (Jutchum Sõgui): pés paralelos, bem afastados, joelhos dobrados como montando a cavalo, tronco reto.' },
+  apkubi: { pt: 'em base longa', como: 'Base longa (Ap Kubi): dê um passo grande para a frente e dobre o joelho da frente até ele ficar em cima do pé. A perna de trás fica esticada, com o pé de trás um pouco virado para fora.' },
+  tuitkubi: { pt: 'em base recuada', como: 'Base recuada (Tuit Kubi): os pés formam um L. Quase todo o peso fica na perna de trás, com o joelho de trás dobrado; a perna da frente fica leve.' },
+  jutchum: { pt: 'em base de cavaleiro', como: 'Base de cavaleiro (Jutchum Sõgui): pés bem afastados e apontando para a frente, joelhos dobrados como quem monta a cavalo, costas retas.' },
   moa: { pt: 'com os pés juntos', como: 'Pés juntos (Moa Sõgui), corpo reto.' },
   narani: { pt: 'em base paralela', como: 'Base paralela (Narani Sõgui): pés na largura dos ombros, apontando para a frente.' },
-  hakdari: { pt: 'na base da garça', como: 'Base da garça (Hak Dari Sõgui): apoio numa perna dobrada, com a sola do outro pé encostada do lado do joelho de apoio.' },
+  hakdari: { pt: 'na base da garça', como: 'Base da garça (Hak Dari Sõgui): fique numa perna só, com o joelho um pouco dobrado, e encoste a sola do outro pé do lado do joelho de apoio.' },
 };
 t('ap kubi', { tipo: 'base', id: 'apkubi', fala: 'ap ku-bi', ko: '앞굽이' });
 t('tuit kubi', { tipo: 'base', id: 'tuitkubi', fala: 'tuit ku-bi', ko: '뒷굽이' });
@@ -40,12 +40,12 @@ t('ap', { tipo: 'dir', id: 'ap', fala: 'ap', ko: '앞' });
 
 // ---------- armas do corpo ----------
 const ARMAS = {
-  sonnal1: { pt: 'uma faca da mão', como: 'Mão aberta, dedos juntos e firmes: bate com a borda do lado do dedo mínimo (faca da mão).' },
-  sonnal2: { pt: 'as duas facas da mão', como: 'As duas mãos abertas, dedos juntos e firmes.' },
-  anpalmok: { pt: 'a parte de dentro do antebraço', como: 'Bate com a parte de dentro do antebraço (lado do polegar).' },
-  dungjumok: { pt: 'as costas do punho', como: 'Bate com as costas do punho, num movimento de chicote.' },
-  batang: { pt: 'a base da palma', como: 'Mão aberta, dedos puxados para trás: bate com a base da palma.' },
-  agui: { pt: 'a mão em V', como: 'Mão aberta em V, entre o polegar e o indicador, como uma pinça.' },
+  sonnal1: { pt: 'uma faca da mão', como: 'Mão aberta e firme, dedos juntos: bate com a lateral da mão, do lado do dedo mínimo (a "faca da mão").' },
+  sonnal2: { pt: 'as duas facas da mão', como: 'As duas mãos abertas e firmes, dedos juntos.' },
+  anpalmok: { pt: 'a parte de dentro do antebraço', como: 'Bate com a parte de dentro do antebraço, do lado do polegar.' },
+  dungjumok: { pt: 'as costas do punho', como: 'Bate com as costas da mão fechada, num movimento de chicote.' },
+  batang: { pt: 'a base da palma', como: 'Mão aberta com os dedos puxados para trás: bate com a base da palma, perto do pulso.' },
+  agui: { pt: 'a mão em V', como: 'Mão aberta em forma de V, entre o polegar e o indicador, como uma pinça.' },
   palkub: { pt: 'o cotovelo', como: 'Braço bem dobrado: bate com a ponta do cotovelo.' },
   murup: { pt: 'o joelho', como: 'Bate com o joelho, subindo com força.' },
 };
@@ -81,24 +81,24 @@ t('tok tchigui', { tipo: 'mao', id: 'tok', fala: 'tók tchi-gui', ko: '턱치기
 
 // ---------- chutes ----------
 const CHUTES = {
-  apoligui: { pt: 'Elevação frontal da perna esticada', como: 'A perna esticada sobe na frente o mais alto possível, sem dobrar o joelho, e desce controlada. Tronco reto.' },
-  ap: { pt: 'Chute frontal', como: 'Suba o joelho dobrado até a altura do alvo, estique a perna batendo com a planta do pé (dedos puxados para cima) e recolha o joelho antes de descer.' },
-  an: { pt: 'Chute de fora para dentro (meia-lua para dentro)', como: 'A perna quase esticada faz um arco de fora para dentro, passando na frente do corpo, e bate com a sola.' },
-  bakat: { pt: 'Chute de dentro para fora (meia-lua para fora)', como: 'A perna quase esticada faz um arco de dentro para fora e bate com a borda de fora do pé.' },
-  dolio: { pt: 'Chute circular', como: 'Suba o joelho de lado, gire no pé de apoio (calcanhar virado para o alvo) e estique a perna em arco, batendo com o peito do pé. Recolha antes de descer.' },
-  bandal: { pt: 'Chute meia-lua (circular curto, no tronco)', como: 'Como o Doliõ, só que mais curto e rápido, com o quadril menos virado; bate com o peito do pé no tronco.' },
-  iop: { pt: 'Chute lateral', como: 'Suba o joelho dobrado junto ao peito, vire o quadril de lado e empurre a perna reta, batendo com a faca do pé (borda e calcanhar). O tronco inclina para trás.' },
-  nerio: { pt: 'Chute descendente (machado)', como: 'A perna esticada sobe bem alto na frente e desce reta, batendo de cima para baixo com o calcanhar ou a sola.' },
-  miro: { pt: 'Chute empurrando', como: 'Suba o joelho e empurre com a sola inteira, levando o quadril para a frente; serve para afastar o adversário.' },
-  rurio: { pt: 'Chute gancho', como: 'Estique a perna um pouco ao lado e além do alvo e puxe o calcanhar de volta dobrando o joelho, como um gancho.' },
-  tuit: { pt: 'Chute para trás', como: 'Gire de costas para o alvo olhando por cima do ombro, suba o joelho e empurre a perna reta para trás, batendo com o calcanhar.' },
-  nare: { pt: 'Dois chutes circulares alternados no ar', como: 'Salte e chute Doliõ com uma perna e logo com a outra, ainda no ar.' },
-  pitro: { pt: 'Chute torcido', como: 'O joelho sobe e a perna estica em diagonal para fora, virando o pé para bater no alvo.', duvida: true },
-  gaui: { pt: 'Chute tesoura', como: 'No salto, as duas pernas chutam ao mesmo tempo, abrindo como uma tesoura.', duvida: true },
-  pyojok: { pt: 'Chute para dentro batendo na própria mão', como: 'Estique a mão na frente como alvo e faça o An Tchagui batendo a sola do pé na palma.' },
-  ilja: { pt: 'Voadora lateral com o corpo em linha', como: 'Salte longe e faça o Iõp Tchagui no ar, com o corpo quase deitado, em linha reta com a perna.', duvida: true },
-  gongjung: { pt: 'Chutes encadeados no ar', como: 'No mesmo salto, encadeie os chutes antes de cair.', duvida: true },
-  chute: { pt: 'Chute', como: 'Qualquer chute do repertório, do jeito indicado no nome.' },
+  apoligui: { pt: 'Levantar a perna esticada na frente', como: 'Com a perna bem esticada, levante-a na frente o mais alto que conseguir, sem dobrar o joelho, e desça controlando. O tronco fica reto.', erro: 'Dobrar o joelho para subir mais, ou jogar o tronco para trás.' },
+  ap: { pt: 'Chute frontal', como: 'Suba o joelho na frente, como quem sobe um degrau alto. Estique a perna rápido e acerte com a sola, na parte dos dedos, com os dedos puxados para cima. Puxe a perna de volta dobrando o joelho antes de pisar.', erro: 'Chutar com os dedos esticados (machuca) ou empurrar a perna sem subir o joelho antes.' },
+  an: { pt: 'Meia-lua para dentro', como: 'Com a perna quase esticada, faça um arco grande de fora para dentro, passando na frente do corpo, como um limpador de para-brisa. Acerta com a sola do pé.', erro: 'Fazer o arco pequeno, só com a perna baixa.' },
+  bakat: { pt: 'Meia-lua para fora', como: 'O mesmo arco, só que ao contrário: a perna quase esticada vai de dentro para fora e acerta com a lateral de fora do pé.', erro: 'Dobrar o joelho e transformar em outro chute.' },
+  dolio: { pt: 'Chute circular', como: 'Suba o joelho de lado, apontando para o alvo. Gire no pé de apoio até o calcanhar apontar para o alvo e estique a perna em arco, acertando com o peito do pé (onde amarra o tênis). Recolha a perna antes de pisar.', erro: 'Não girar o pé de apoio: o quadril trava e o chute fica fraco.' },
+  bandal: { pt: 'Meia-lua curta e rápida, no tronco', como: 'Parecido com o Doliõ, só que mais curto e rápido: a perna sobe na diagonal, o quadril gira menos e o pé acerta o tronco.', erro: 'Girar demais o quadril e perder a velocidade.' },
+  iop: { pt: 'Chute lateral', como: 'Suba o joelho dobrado perto do peito, com o lado do corpo virado para o alvo. Empurre a perna em linha reta, como quem chuta uma porta, e acerte com a lateral do pé e o calcanhar. O tronco inclina para longe do alvo.', erro: 'Deixar o joelho apontado para cima e a ponta do pé virada para o alvo (vira um Doliõ).' },
+  nerio: { pt: 'Chute de machado (de cima para baixo)', como: 'Levante a perna esticada bem alto na frente, acima da cabeça do adversário, e desça reto e com força, como um machado, acertando com o calcanhar ou a sola.', erro: 'Dobrar o joelho na subida e perder altura.' },
+  miro: { pt: 'Chute empurrando', como: 'Suba o joelho e empurre com a sola inteira, levando o quadril junto, como quem empurra uma porta pesada. Serve para afastar o adversário.', erro: 'Chutar só com a perna, sem levar o quadril.' },
+  rurio: { pt: 'Chute gancho', como: 'Estique a perna um pouco ao lado do alvo, passando dele, e puxe o calcanhar de volta dobrando o joelho, como um gancho. Acerta com o calcanhar ou a sola.', erro: 'Esticar a perna em cima do alvo, sem passar dele: o gancho fica sem força.' },
+  tuit: { pt: 'Chute para trás', como: 'Gire de costas para o alvo, olhando por cima do ombro. Suba o joelho e empurre a perna reta para trás, acertando com o calcanhar, com a sola virada para o alvo e os dedos para o chão.', erro: 'Girar demais e chutar de lado, ou chutar sem olhar o alvo.' },
+  nare: { pt: 'Dois chutes circulares no ar, um com cada perna', como: 'Salte e chute Doliõ com uma perna e, ainda no ar, chute de novo com a outra.', erro: 'Pousar entre os dois chutes.' },
+  pitro: { pt: 'Chute torcido (na diagonal)', como: 'Parece um chute frontal, mas o quadril gira para dentro e o pé vai na diagonal, para fora, uns 45°. Acerta com a parte dos dedos.', duvida: true },
+  gaui: { pt: 'Chute tesoura', como: 'No salto, as duas pernas chutam ao mesmo tempo, abrindo como uma tesoura: uma para a frente e a outra para trás (ou para dois alvos).', duvida: true },
+  pyojok: { pt: 'Meia-lua para dentro batendo na própria mão', como: 'Estique uma mão aberta na frente do corpo, como alvo, e faça a meia-lua para dentro batendo a sola do pé na palma.', erro: 'Trazer a mão até o pé em vez de levar o pé até a mão.' },
+  ilja: { pt: 'Voadora lateral, com o corpo reto', como: 'Dê um passo ou corra, salte longe e faça o Iõp Tchagui no ar com o corpo quase deitado, numa linha reta da cabeça ao pé.', duvida: true },
+  gongjung: { pt: 'Chutes encadeados no ar', como: 'No mesmo salto, solte um chute atrás do outro antes de cair.', duvida: true },
+  chute: { pt: 'Chute', como: 'Qualquer chute do repertório, do jeito que o nome indica.' },
 };
 t('ap oligui', { tipo: 'chute', id: 'apoligui', fala: 'ap ó-li-gui', ko: '앞올리기' });
 t('ap tchagui', { tipo: 'chute', id: 'ap', fala: 'ap tcha-gui', ko: '앞차기' });
@@ -122,25 +122,25 @@ t('tchagui', { tipo: 'chute', id: 'chute', fala: 'tcha-gui', ko: '차기' });
 // ---------- jeitos de chutar e deslocamentos ----------
 // ordem: 1 deslocamento antes, 2 giro, 3 salto, 4 depois do chute (repetir/encadear)
 const MODS = {
-  cro: { pt: 'dando um passo', como: 'Dê um passo e chute no fim do passo.', ordem: 1 },
+  cro: { pt: 'dando um passo', como: 'Dê um passo e chute logo no fim do passo.', ordem: 1 },
   rangorun: { pt: 'com um passo', como: 'Dê um passo (Ran-Gõrun) e chute no fim do passo.', ordem: 1 },
-  nagamio: { pt: 'avançando', como: 'Avance na direção do alvo antes de chutar.', ordem: 1 },
-  murmio: { pt: 'recuando', como: 'Recue um passo e chute no recuo, sem perder a guarda.', ordem: 1 },
-  micro: { pt: 'deslizando', como: 'Deslize o pé no chão (sem pular) para encurtar ou alongar a distância.', ordem: 1 },
-  duiro: { pt: 'andando para trás', como: 'Ande para trás e chute no recuo.', ordem: 1 },
+  nagamio: { pt: 'avançando', como: 'Vá para a frente, na direção do alvo, antes de chutar.', ordem: 1 },
+  murmio: { pt: 'recuando', como: 'Dê um passo para trás e chute enquanto recua, sem baixar a guarda.', ordem: 1 },
+  micro: { pt: 'deslizando', como: 'Deslize o pé no chão, sem pular, para chegar mais perto ou mais longe.', ordem: 1 },
+  duiro: { pt: 'andando para trás', como: 'Ande para trás e chute enquanto recua.', ordem: 1 },
   gatchin: { pt: 'com o passo Gatchin', como: 'Deslocamento Gatchin antes do chute.', ordem: 1, duvida: true },
-  jajun: { pt: 'com um pulinho rápido antes', como: 'Dê um pulinho rápido trazendo o pé de trás para perto do da frente, e chute com a perna da frente.', ordem: 1 },
-  bacuo: { pt: 'trocando a base', como: 'Troque a base com um pulinho (a perna da frente vai para trás) e chute em seguida.', ordem: 1 },
+  jajun: { pt: 'com um pulinho rápido antes', como: 'Dê um pulinho rápido trazendo o pé de trás para perto do da frente e chute com a perna da frente.', ordem: 1 },
+  bacuo: { pt: 'trocando a base', como: 'Troque a base com um pulinho (a perna da frente vai para trás e a de trás vem para a frente) e chute em seguida.', ordem: 1 },
   apbal: { pt: 'com a perna da frente', como: 'Chute com a perna da frente, sem trocar a base.', ordem: 1 },
-  jejari: { pt: 'no lugar', como: 'No lugar, sem sair do ponto.', ordem: 1 },
+  jejari: { pt: 'no lugar', como: 'No mesmo lugar, sem sair do ponto.', ordem: 1 },
   mondolio: { pt: 'girando o corpo', como: 'Antes do chute, gire o corpo de costas para o alvo, olhando por cima do ombro.', ordem: 2 },
-  bandero: { pt: 'com giro reverso', como: 'Gire para o lado contrário (reverso) antes do chute.', ordem: 2, duvida: true },
-  tuio: { pt: 'saltando', como: 'Salte e chute no ponto mais alto do salto; caia equilibrado, em guarda.', ordem: 3 },
+  bandero: { pt: 'com giro reverso', como: 'Gire ao contrário, de costas para o alvo, antes do chute.', ordem: 2, duvida: true },
+  tuio: { pt: 'saltando', como: 'Salte e chute no ponto mais alto do salto. Caia equilibrado, em guarda.', ordem: 3 },
   modum: { pt: 'saltando com os pés juntos', como: 'Salte com os dois pés juntos e chute no ar.', ordem: 3 },
-  dubal: { pt: 'saltando, trocando as pernas no ar', como: 'Salte subindo um joelho (finta) e chute com a outra perna ainda no ar.', ordem: 3 },
+  dubal: { pt: 'saltando, trocando as pernas no ar', como: 'Salte subindo um joelho (é uma finta) e chute com a outra perna ainda no ar.', ordem: 3 },
   nare: { pt: 'em Narê (no ar)', como: 'Os chutes saem no ar, um logo depois do outro.', ordem: 3, duvida: true },
-  kodup: { pt: 'repetido com a mesma perna, sem apoiar', como: 'Repita o chute com a mesma perna, sem apoiar o pé no chão entre um e outro.', ordem: 4 },
-  soko: { pt: 'com a mesma perna, sem apoiar', como: 'Emende o próximo chute com a mesma perna, sem apoiar o pé no chão.', ordem: 4 },
+  kodup: { pt: 'repetido com a mesma perna, sem apoiar', como: 'Repita o chute com a mesma perna, sem pôr o pé no chão entre um e outro.', ordem: 4 },
+  soko: { pt: 'com a mesma perna, sem apoiar', como: 'Emende o próximo chute com a mesma perna, sem pôr o pé no chão.', ordem: 4 },
   iosoko: { pt: 'encadeado', como: 'Encadeie os chutes sem parar entre eles.', ordem: 4 },
   sebom: { pt: 'três vezes seguidas', como: 'Três chutes seguidos (no mesmo salto, quando for Tuiõ).', ordem: 4 },
 };
@@ -180,42 +180,42 @@ function textoMao(p) {
       + (m.has('dubon') ? ' duplo' : m.has('sebom') ? ' triplo' : '') + (a === 'montong' ? ' no tronco' : a === 'olgul' ? ' no rosto' : '')
       + (m.has('seuo') ? ', com o punho em pé' : '');
     if (m.has('baro')) pt += ', com a mão contrária à perna da frente';
-    if (m.has('dolio')) como.push('O punho faz um arco de fora para dentro, com o cotovelo dobrado (gancho), e acerta a lateral do alvo.');
-    else if (m.has('jetchio')) como.push('O punho sobe de baixo para cima com a palma virada para cima e acerta o queixo ou o tronco.');
-    else como.push(`O punho sai da cintura em linha reta e gira no final (palma para baixo), batendo com os dois primeiros nós dos dedos ${a === 'olgul' ? 'na altura do rosto' : 'na altura do plexo (boca do estômago)'}.`);
+    if (m.has('dolio')) como.push('O punho faz um arco de fora para dentro, com o cotovelo dobrado, como um gancho, e acerta o lado do alvo.');
+    else if (m.has('jetchio')) como.push('O punho sobe de baixo para cima, com a palma virada para você, e acerta o queixo ou a barriga.');
+    else como.push(`Saia com o punho da cintura em linha reta e só gire no final, com a palma para baixo. Acerte com os nós do indicador e do médio, ${a === 'olgul' ? 'na altura do rosto' : 'na altura da boca do estômago'}.`);
     if (m.has('seuo')) como.push('Na chegada o punho fica em pé (polegar para cima), sem girar.');
-    if (m.has('dubon')) como.push('Dois socos seguidos, alternando as mãos sem parar.');
-    if (m.has('sebom')) como.push('Três socos seguidos, alternando as mãos sem parar.');
-    if (m.has('baro')) como.push('Use a mão do lado contrário à perna da frente (o quadril gira junto).');
-    como.push('A outra mão volta para a cintura ao mesmo tempo.');
+    if (m.has('dubon')) como.push('Dois socos seguidos, um de cada mão, sem parar.');
+    if (m.has('sebom')) como.push('Três socos seguidos, alternando as mãos, sem parar.');
+    if (m.has('baro')) como.push('Soque com a mão do lado contrário à perna da frente, girando o quadril junto.');
+    como.push('Ao mesmo tempo, puxe a outra mão de volta para a cintura: é isso que dá força ao golpe.');
   } else if (p.id === 'maki') {
     pt = 'Defesa' + (a === 'are' ? ' baixa' : a === 'olgul' ? ' alta (do rosto)' : a === 'montong' ? ' na altura do tronco' : '')
       + (d === 'an' ? ', de fora para dentro' : d === 'bakat' ? ', de dentro para fora' : d === 'iop' ? ', para o lado' : '');
     if (arma) pt += `, com ${arma.pt}`;
     if (m.has('dung')) pt += ' (lado do polegar)';
-    if (p.arma === 'sonnal2') como.push('As duas mãos saem de trás juntas: a da frente defende na altura do ombro, a de trás para na frente do plexo, com a palma para cima.');
-    else if (a === 'are') como.push('O braço de defesa sai do ombro do lado oposto e desce até ficar uns dois punhos acima do joelho da frente.');
-    else if (a === 'olgul') como.push('O antebraço sobe cruzando a frente do corpo e para inclinado, um punho acima da testa.');
-    else if (d === 'bakat' || d === 'iop') como.push('O antebraço sai da frente do quadril do lado oposto e abre para fora, parando do lado do corpo na altura do ombro.');
-    else como.push('O braço sai de trás, perto da orelha, e vem para a frente do corpo na altura do ombro, com o cotovelo dobrado.');
-    if (m.has('dung')) como.push('Bate com a borda do lado do polegar (costas da faca da mão).');
-    if (p.arma !== 'sonnal2') como.push('A outra mão volta para a cintura ao mesmo tempo.');
+    if (p.arma === 'sonnal2') como.push('As duas mãos começam juntas, perto do ombro de trás. A da frente defende na altura do ombro; a de trás para na frente da boca do estômago, com a palma para cima.');
+    else if (a === 'are') como.push('Comece com o punho perto do ombro do outro lado e desça o braço na diagonal, parando um palmo acima do joelho da frente.');
+    else if (a === 'olgul') como.push('O antebraço sobe cruzando na frente do rosto e para um pouco acima da testa, inclinado como um telhado.');
+    else if (d === 'bakat' || d === 'iop') como.push('O antebraço sai da frente da barriga, do outro lado, e abre para fora, parando ao lado do corpo na altura do ombro.');
+    else como.push('O braço vem de fora, perto da orelha, e fecha para a frente do corpo na altura do ombro, com o cotovelo dobrado.');
+    if (m.has('dung')) como.push('Bate com o lado do polegar da mão aberta.');
+    if (p.arma !== 'sonnal2') como.push('Ao mesmo tempo, puxe a outra mão de volta para a cintura.');
   } else if (p.id === 'tchigui') {
     pt = 'Golpe' + (arma ? ` com ${arma.pt}` : '') + (d === 'an' ? ', de fora para dentro' : d === 'bakat' ? ', de dentro para fora' : d === 'ap' ? ', para a frente' : d === 'iop' ? ', para o lado' : '')
       + (a === 'olgul' ? ', no rosto' : a === 'montong' ? ', no tronco' : '');
-    if (p.arma === 'palkub') como.push('O cotovelo vai para o lado na altura do peito; a outra mão empurra o punho para dar força.');
-    else if (p.arma === 'dungjumok') como.push('O punho sobe do peito e golpeia o rosto com as costas do punho, em arco para a frente.');
-    else if (d === 'an') como.push('A mão sai de trás da orelha e golpeia de fora para dentro na altura do pescoço, com a palma para cima.');
-    else if (d === 'bakat') como.push('A mão sai do ombro do lado oposto e golpeia de dentro para fora na altura do pescoço, com a palma para baixo.');
+    if (p.arma === 'palkub') como.push('O cotovelo vai para o lado na altura do peito; a outra mão empurra o punho para dar mais força.');
+    else if (p.arma === 'dungjumok') como.push('O punho sobe do peito e acerta o rosto com as costas da mão, num arco rápido para a frente, como um chicote.');
+    else if (d === 'an') como.push('A mão sai de trás da orelha e acerta de fora para dentro na altura do pescoço, com a palma para cima.');
+    else if (d === 'bakat') como.push('A mão sai do ombro do outro lado e acerta de dentro para fora na altura do pescoço, com a palma para baixo.');
     else como.push('Golpe curto e firme, com o corpo inteiro girando junto.');
-    if (p.arma !== 'palkub') como.push('A outra mão volta para a cintura ao mesmo tempo.');
+    if (p.arma !== 'palkub') como.push('Ao mesmo tempo, puxe a outra mão de volta para a cintura.');
   } else if (p.id === 'kaljebi') {
     pt = 'Golpe na garganta com a mão em V';
-    como.push('A mão em V (entre o polegar e o indicador) vai reta à frente na altura do pescoço, braço quase esticado.');
+    como.push('Com a mão em V (entre o polegar e o indicador), avance reto na altura do pescoço, com o braço quase esticado.');
     if (m.has('baro')) como.push('Use a mão do lado contrário à perna da frente.');
   } else if (p.id === 'kokki') {
     pt = 'Quebra com o joelho';
-    como.push('As duas mãos seguram e puxam para baixo enquanto o joelho de trás sobe com força ao encontro.');
+    como.push('Segure com as duas mãos e puxe para baixo, enquanto o joelho de trás sobe com força ao encontro.');
   } else if (p.id === 'kumgang') {
     pt = 'Defesa diamante (alta e baixa ao mesmo tempo)';
     como.push('Ao mesmo tempo, um braço faz a defesa alta (Õlgul Maki) e o outro a defesa baixa (Arê Maki).');
@@ -246,15 +246,17 @@ function textoChute(p, { semSoko = false } = {}) {
   let pt = c.pt + (salto.length ? ' ' + salto.join(', ') : '');
   if (outros.length) pt += ', ' + lista(outros);
   const ord = (n) => mods.filter((m) => m.ordem === n).map((m) => m.como);
-  const como = [...ord(1), ...ord(2), ...ord(3), c.como, ...ord(4)];
-  return { pt, como, principal: c.como, duvida: !!c.duvida || mods.some((m) => m.duvida) };
+  // cada frase do "como" vira um passo
+  const frases = c.como.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/);
+  const como = [...ord(1), ...ord(2), ...ord(3), ...frases, ...ord(4)];
+  return { pt, como, principal: c.como, erro: c.erro || null, duvida: !!c.duvida || mods.some((m) => m.duvida) };
 }
 
 function textoPasso(p) {
   const mods = [...p.mods].map((id) => ({ id, ...MODS[id] })).filter((x) => x.pt);
   const frases = mods.map((m) => m.pt);
   const pt = 'Deslocamento' + (frases.length ? ': ' + lista(frases) : '');
-  const guarda = 'Em guarda o tempo todo: passos curtos, sem cruzar as pernas, mantendo o tamanho da base.';
+  const guarda = 'Fique em guarda o tempo todo: passos curtos, sem cruzar as pernas e sem mudar o tamanho da base.';
   const como = [...mods.map((m) => m.como), guarda];
   const principal = mods.find((m) => !['jejari', 'gatchin'].includes(m.id))?.como || guarda;
   return { pt, como, principal, duvida: mods.some((m) => m.duvida) };
@@ -332,7 +334,7 @@ function lerParte(txt) {
 const NAO_E_TECNICA = /^(\d|Chute|Chutes|Quebramentos|Revis|Tchagui de|Ameaça|Bloquear)|—/;
 const cache = new Map();
 
-// Devolve { pt, como[], fala, ko, duvida, anim[] } ou null quando o item não é uma técnica (exercício, descrição).
+// Devolve { pt, resumo, como[], fala, ko, duvida, anim[], erros[] } ou null quando o item não é uma técnica (exercício, descrição).
 export function explicar(nome) {
   if (cache.has(nome)) return cache.get(nome);
   let r = null;
@@ -366,6 +368,7 @@ export function explicar(nome) {
         ko: partes.map((p) => p.ko).join(separar ? ' / ' : ' + '),
         duvida: textos.some((x) => x.duvida) || partes.some((p) => p.duvidaTermo),
         anim: separar ? tecnicas.slice(0, 1) : tecnicas,
+        erros: [...new Set(textos.map((x) => x.erro).filter(Boolean))],
       };
     }
   }

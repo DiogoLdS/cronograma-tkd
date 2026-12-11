@@ -27,6 +27,7 @@ function padrao() {
     aulasCustom: [],
     aprendido: {},
     respostas: {}, // perguntas que o app fez sobre os alunos: chave -> { r, em }
+    ajudantes: [], // quem circula entre as turmas para ajudar (faixas pretas, quem vai fazer a preta)
     criadoEm: new Date().toISOString(),
   };
 }

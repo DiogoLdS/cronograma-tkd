@@ -17,6 +17,7 @@ import * as embusen from './embusen.js';
 import { resumoDaTurma, NOMES_SEMANA } from './semana.js';
 import { explicar } from './data/tecnicas.js';
 import * as boneco from './boneco.js';
+import * as rel from './relatorio.js';
 
 const TODAS_CATS = [...CATS_ROTACAO, 'simulado'];
 const ui = { passadas: {}, ciclo: {}, filtroBib: 'todas', buscaBib: '', buscaDic: '', timerCfg: null };
@@ -245,6 +246,8 @@ function montarPagina(r) {
       case 'sobre': return paginaSobre();
       case 'recados': return paginaRecados();
       case 'semana': return paginaSemana();
+      case 'relatorio': return paginaRelatorio(params.get('m'));
+      case 'ajudantes': return paginaAjudantes();
       default: return { titulo: 'Ops', voltar: true, html: vazio('info', 'Página não encontrada', 'Volte para o início.') };
     }
   } catch (err) {
@@ -428,6 +431,7 @@ function paginaInicio() {
   html += semanaNoInicio();
 
   html += blocoPerguntas(perguntas.todasPerguntas().slice(0, 4), { mostrarTurma: s.turmas.length > 1 });
+  html += blocoSumindo();
 
   const prox = [];
   for (let i = 1; i <= 10 && prox.length < 8; i++) {
@@ -620,6 +624,20 @@ function listaSessoes(t, sess) {
   return html;
 }
 
+// Aviso cedo de quem está sumindo (antes das 3 faltas seguidas)
+function blocoSumindo() {
+  const s = store.get();
+  const lista = perguntas.alunosSumindo();
+  if (!lista.length) return '';
+  return titulo('Sumindo', plural(lista.length, 'aluno', 'alunos')) + `<div class="card sumindo-card">${lista.slice(0, 6).map(({ a, x }) => {
+    const t = store.turma(a.turmaId);
+    return `<div class="sum-linha">${faixaSvg(a.nivel, { dan: a.dan })}<button class="sum-txt" data-act="editar-aluno" data-id="${a.id}"><b>${esc(a.nome)}</b><small>${esc(x.texto)}${s.turmas.length > 1 && t ? ` · ${esc(t.nome)}` : ''}</small></button><button class="btn btn-link" data-act="sumindo-ok" data-id="${a.id}">Já sei</button></div>`;
+  }).join('')}
+    ${lista.length > 6 ? `<p class="leve">E mais ${lista.length - 6}.</p>` : ''}
+    <p class="dica">Ainda não são 3 faltas seguidas, mas o jeito de vir mudou. Na próxima aula, um “senti sua falta” na chegada ajuda; se tem amigo na turma, pergunte por ele.</p>
+  </div>`;
+}
+
 function prontidao(a) {
   const itens = checkItensDe(a.nivel, a.dan || 1);
   const avaliados = itens.filter((k) => a.check?.[k] !== undefined);
@@ -660,7 +678,7 @@ function abaAlunos(t) {
       const fr = frequencia(t, a);
       return `<button class="aluno ${a.status && a.status !== 'ativo' ? 'inativo' : ''}" data-act="editar-aluno" data-id="${a.id}">
         ${faixaSvg(a.nivel, { dan: a.dan })}
-        <span class="aluno-nome"><b>${esc(a.nome)}</b><small>${esc(FAIXAS[a.nivel].nome)}${a.nivel === 10 && a.dan ? ` · ${a.dan}º Dan` : ''}${a.status === 'afastado' ? ' · afastado' : a.status === 'saiu' ? ' · parou' : ''}${a.atencao?.length ? ` · <em class="de-olho">de olho: ${a.atencao.map((f) => esc(perguntas.MARCAS[f.cat]?.nome || f.cat).toLowerCase()).join(', ')}</em>` : ''}</small></span>
+        <span class="aluno-nome"><b>${esc(a.nome)}</b><small>${esc(FAIXAS[a.nivel].nome)}${a.nivel === 10 && a.dan ? ` · ${a.dan}º Dan` : ''}${a.status === 'afastado' ? ' · afastado' : a.status === 'saiu' ? ' · parou' : ''}${a.atencao?.length ? ` · <em class="de-olho">de olho: ${a.atencao.map((f) => esc(perguntas.MARCAS[f.cat]?.nome || f.cat).toLowerCase()).join(', ')}</em>` : ''}${(() => { const x = perguntas.sinalSumindo(a); return x ? ` · <em class="sumindo">${x.nivel === 'sumiu' ? 'sumiu' : 'sumindo'}</em>` : ''; })()}${(() => { const r = perguntas.restricaoAtiva(a); return r ? ` · <em class="cuidado">cuidado${r.texto ? ': ' + esc(r.texto) : ''}</em>` : ''; })()}</small></span>
         <span class="aluno-info">
           ${pr !== null ? `<span class="pront" title="Pronto para o exame"><span style="--p:${pr}%"></span><small>${pr}%</small></span>` : ''}
           ${fr !== null ? `<small class="freq">${icon('chamada')}${fr}%</small>` : ''}
@@ -784,6 +802,9 @@ function paginaSessao(turmaId, data) {
 
   html += barraAcoesAula(t, ses, data);
   if (!cancelada) {
+    html += blocoAjudante(t, ses, data);
+    html += blocoCuidado(t, ses);
+    html += blocoVolta(t, ses, data);
     html += blocoDeOlho(t, ses);
     html += aulaEmBlocos(t, ses, data);
   } else {
@@ -925,6 +946,92 @@ function barraAcoesAula(t, ses, data) {
   }
   h += `<a class="ba" href="#/timer">${icon('relogio')}<span>Cronômetro</span></a>`;
   return `<nav class="barra-aula" aria-label="Ações da aula">${h}</nav>`;
+}
+
+// ---------- ajudantes ----------
+const TAREFA_AJUDANTE = {
+  tecnica: 'puxar a contagem em coreano e segurar a raquete',
+  poomsae: 'fazer o poom-se na frente da turma e puxar a contagem',
+  luta: 'marcar o tempo dos rounds e ajudar a formar as duplas',
+  condicionamento: 'marcar o tempo das estações do circuito',
+  alongamento: 'puxar a contagem do alongamento',
+  jogos: 'ajudar a montar as equipes e organizar o jogo',
+  simulado: 'chamar os nomes, como assistente do examinador',
+};
+const DICA_COM_AJUDANTE = {
+  poomsae: 'Dá para dividir: o ajudante revisa o poom-se com um grupo enquanto você corrige o outro.',
+  luta: 'O ajudante pode lutar com quem está sem par ou de juiz numa das duplas.',
+  simulado: 'O ajudante pode fazer de examinador numa fila enquanto você faz a outra.',
+};
+// Aluno para ajudar quando não tem ajudante: entre os mais graduados, um por aula, em rodízio
+function sugestaoAjudante(t, ses, data) {
+  const todos = store.alunosAtivos(t.id);
+  if (todos.length < 4) return null;
+  const als = todos.filter((a) => !perguntas.restricaoAtiva(a, data) && !perguntas.sinalSumindo(a));
+  if (!als.length) return null;
+  const top = [...als].sort((x, y) => y.nivel - x.nivel || (y.dan || 0) - (x.dan || 0) || x.nome.localeCompare(y.nome)).slice(0, Math.min(6, Math.max(2, Math.ceil(todos.length / 3))));
+  return { a: top[(ses.idx + (t.ajudanteDia?.[data] || 0)) % top.length], varios: top.length > 1 };
+}
+function blocoAjudante(t, ses, data) {
+  const s = store.get();
+  const cat = ses.partes?.[0]?.cat;
+  const marcados = (t.ajudantesEm?.[data] || []).map((id) => s.ajudantes.find((x) => x.id === id)).filter(Boolean);
+  const btMarcar = (rot) => `<button class="btn-link" data-act="aj-marcar" data-turma="${t.id}" data-data="${data}">${rot}</button>`;
+  if (marcados.length) {
+    return `<div class="aviso-linha ajud">${icon('pessoa')}<span><b>Com ajudante: ${esc(marcados.map((x) => x.nome).join(', '))}</b><small>${esc(DICA_COM_AJUDANTE[cat] || 'No bloco principal, o ajudante pode ficar com as faixas mais novas enquanto você corrige as outras.')}</small></span>${btMarcar('Mudar')}</div>`;
+  }
+  if (data < hoje()) return '';
+  const { a, varios } = sugestaoAjudante(t, ses, data) || {};
+  if (!a) return s.ajudantes.length ? `<div class="aviso-linha ajud">${icon('pessoa')}<span><b>Vai ter ajudante nesta aula?</b></span>${btMarcar('Marcar')}</div>` : '';
+  return `<div class="aviso-linha ajud">${faixaSvg(a.nivel, { dan: a.dan })}<span><b>Se não tiver ajudante: ${esc(a.nome)}</b><small>Pode ${esc(TAREFA_AJUDANTE[cat] || 'puxar o aquecimento')}.</small></span>
+    <span class="aj-bts">${varios ? `<button class="btn-link" data-act="aj-outro" data-turma="${t.id}" data-data="${data}">Outro aluno</button>` : ''}${s.ajudantes.length ? btMarcar('Tenho ajudante') : ''}</span></div>`;
+}
+function camposAjudantes(t, data) {
+  const s = store.get();
+  if (!s.ajudantes.length) return '';
+  const marcados = t.ajudantesEm?.[data] || [];
+  return `<fieldset class="aj-campos"><legend>Ajudantes nesta aula</legend><div class="chips">${s.ajudantes.map((x) => `<label class="chip-marca dst" style="--cc:var(--jade)"><input type="checkbox" name="aj[]" value="${x.id}" ${marcados.includes(x.id) ? 'checked' : ''}><span>${esc(x.nome)}</span></label>`).join('')}</div></fieldset>`;
+}
+function modalAjudantesDaAula(t, data) {
+  abrirModal(`<h3>Ajudantes · ${formatarCurto(data)}</h3>
+    <p class="leve">Quem vai ajudar na ${esc(t.nome)}? Com ajudante marcado, o app não sugere aluno ajudante.</p>
+    <form class="form" data-form="aj-aula" data-turma="${t.id}" data-data="${data}">${camposAjudantes(t, data)}
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>`);
+}
+function salvarAjudantesDaAula(t, data, ids) {
+  t.ajudantesEm ||= {};
+  if (ids?.length) t.ajudantesEm[data] = ids;
+  else delete t.ajudantesEm[data];
+}
+
+// Quem está com lesão ou restrição: o que do plano de hoje bate com isso e o que fazer no lugar
+function blocoCuidado(t, ses) {
+  const linhas = store.alunosAtivos(t.id).map((a) => ({ a, x: perguntas.riscosDaAula(a, ses, t) })).filter(({ x }) => x);
+  if (!linhas.length) return '';
+  const R = perguntas.RESTRICOES;
+  return titulo('Cuidado nesta aula', plural(linhas.length, 'aluno com restrição', 'alunos com restrição')) + `<div class="card cuidado-card">${linhas.map(({ a, x }) => `<div class="cuid-linha">
+    ${faixaSvg(a.nivel, { dan: a.dan })}<div><b>${esc(a.nome)}</b>${x.r.texto ? ` <span class="tag tag-rest">${esc(x.r.texto)}</span>` : ''}
+    ${x.conflitos.length
+      ? `<ul class="cuid-trocas">${x.conflitos.map((k) => `<li><b>${esc(R[k].nome)}:</b> ${esc(R[k].troca)}</li>`).join('')}</ul>`
+      : `<small>${x.r.evitar?.length ? `Evitar: ${x.r.evitar.map((k) => R[k]?.nome.toLowerCase()).filter(Boolean).join(', ')}. Não achei isso no plano de hoje.` : 'Fique de olho no que ele sente durante a aula.'}</small>`}
+    ${x.r.ate ? `<small>Restrição até ${formatarCurto(x.r.ate)}.</small>` : ''}
+  </div></div>`).join('')}</div>`;
+}
+
+// Plano de volta: quem voltou (ou pode voltar) depois de faltar
+function blocoVolta(t, ses, data) {
+  const reg = ses.registro;
+  const fez = Array.isArray(reg?.presentes);
+  if (!fez && data < hoje()) return '';
+  const cand = fez ? reg.presentes.map(store.aluno).filter((a) => a && a.turmaId === t.id) : store.alunosDaTurma(t.id).filter((a) => a.status !== 'saiu');
+  const lista = cand.map((a) => ({ a, p: perguntas.planoDeVolta(a, data) })).filter(({ p }) => p);
+  if (!lista.length) return '';
+  const tit = fez ? 'Voltou depois de faltar' : data === hoje() ? 'Se aparecer hoje' : 'Se aparecer nesta aula';
+  return titulo(tit, 'plano de volta') + `<div class="card volta-card">${lista.slice(0, 6).map(({ a, p }) => `<details class="volta-item" ${lista.length === 1 ? 'open' : ''}>
+    <summary>${faixaSvg(a.nivel, { dan: a.dan })}<span><b>${esc(a.nome)}</b><small>${esc(p.resumo)}</small></span>${icon('baixo', 'abre')}</summary>
+    <ul>${p.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>
+  </details>`).join('')}${lista.length > 6 ? `<p class="leve">E mais ${lista.length - 6}.</p>` : ''}</div>`;
 }
 
 function blocoDeOlho(t, ses) {
@@ -1236,15 +1343,20 @@ function abrirTecnica(nome, cor) {
   if (!e) return;
   abrirModal(`<div class="tec-modal">
     <div class="tec-palco" data-tec="${esc(nome)}" data-cor="${esc(cor)}"></div>
-    <button class="tec-vel" data-act="tec-vel" aria-pressed="false">${icon('relogio')}<span>Ver devagar</span></button>
+    <p class="tec-girar">Arraste o boneco para o lado para ver de outro ângulo</p>
+    <div class="tec-botoes">
+      <button class="tec-vel" data-act="tec-vel" aria-pressed="false">${icon('relogio')}<span>Ver devagar</span></button>
+      <button class="tec-vel" data-act="tec-lado" aria-pressed="false">${icon('espelho')}<span>Outro lado</span></button>
+    </div>
     <h2>${esc(nome)}</h2>
     <p class="tec-ko" lang="ko">${esc(e.ko)}</p>
     <p class="tec-fala-g"><small>Como fala</small><b>${esc(e.fala)}</b></p>
     <p class="tec-oque"><small>O que é</small>${esc(e.pt)}</p>
     <h4 class="tec-h">Como se faz</h4>
     <ol class="tec-passos">${e.como.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>
+    ${e.erros?.length ? `<h4 class="tec-h">Erro comum</h4><ul class="tec-erros">${e.erros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
     ${e.duvida ? `<p class="dica">${icon('info')}<span>O nome desta técnica muda um pouco de escola para escola. O desenho e o texto seguem o jeito mais comum: <b>confere com o jeito da sua escola</b>.</span></p>` : ''}
-  </div>`, (m) => boneco.montar(m));
+  </div>`, (m) => boneco.montar(m, { girar: true }));
 }
 
 function alunosNaFaixa(nivel, dan) {
@@ -1370,6 +1482,8 @@ function paginaMais() {
     ['#/recados', 'recado', 'Recados', recados.naoLidos().length ? `${recados.naoLidos().length === 1 ? '1 novo' : recados.naoLidos().length + ' novos'}` : 'Avisos do administrador', '#c8372d'],
     ['#/semana', 'calendario', 'Resumo da semana', 'O que aconteceu e o que muda', '#2f7a63'],
     ['#/painel', 'grafico', 'Painel de alunos', 'Faixas por escola e turma', '#1f4e8c'],
+    ['#/relatorio', 'lista', 'Relatório do mês', 'Aulas, presença e alunos', '#b8457a'],
+    ['#/ajudantes', 'pessoa', 'Ajudantes', 'Quem ajuda nas aulas', '#2f7a63'],
     ['#/exames', 'medalha', 'Exames de faixa', 'Datas de julho e dezembro', '#c23a2c'],
     ['#/folgas', 'sol', 'Feriados e férias', 'Dias sem aula', '#d4742a'],
     ['#/timer', 'relogio', 'Cronômetro', 'Rounds, circuito, tabata', '#2f7a63'],
@@ -1435,6 +1549,99 @@ function paginaSemana() {
   }
   html += '</div>';
   return { titulo: 'Resumo da semana', voltar: true, aba: 'mais', html };
+}
+
+// ======================= RELATÓRIO DO MÊS =======================
+
+function paginaRelatorio(m) {
+  const s = store.get();
+  const atual = rel.mesAtual();
+  m = /^\d{4}-\d{2}$/.test(m || '') && m <= atual ? m : atual;
+  const r = rel.relatorio(m);
+  const prox = rel.mesVizinho(m, 1);
+  let html = `<div class="rel-mes"><a class="btn-ic" href="#/relatorio?m=${rel.mesVizinho(m, -1)}" aria-label="Mês anterior">${icon('voltar')}</a><b>${esc(rel.nomeMes(m))}</b>${prox <= atual ? `<a class="btn-ic" href="#/relatorio?m=${prox}" aria-label="Próximo mês">${icon('seta')}</a>` : '<span class="btn-ic"></span>'}</div>
+    <p class="leve">Para você e a coordenação, não é para os pais.${r.atual ? ' O mês ainda está andando: conta as aulas até hoje.' : ''}</p>`;
+  if (!s.turmas.length) return { titulo: 'Relatório do mês', voltar: true, aba: 'mais', html: html + vazio('lista', 'Nada por aqui ainda', 'Cadastre as turmas e faça a chamada nas aulas.') };
+  html += `<section class="card rel-numeros">
+    <span><b>${r.aulas}</b><small>${r.aulas === 1 ? 'aula dada' : 'aulas dadas'}</small></span>
+    <span><b>${r.presenca !== null ? r.presenca + '%' : '—'}</b><small>presença média</small></span>
+    <span><b>${r.promovidos.length}</b><small>${r.promovidos.length === 1 ? 'passou de faixa' : 'passaram de faixa'}</small></span>
+  </section>`;
+  if (r.presenca === null && r.aulas) html += `<p class="dica">Sem chamada neste mês. Faça a chamada nas aulas e a presença aparece aqui.</p>`;
+
+  const comAula = r.turmas.filter((x) => x.aulas || x.canceladas);
+  if (comAula.length) {
+    html += titulo('Por turma') + `<div class="card rel-lista">${comAula.map((x) => `<a class="rel-turma" href="#/turma/${x.t.id}"><span><b>${esc(x.t.nome)}</b><small>${esc(store.escola(x.t.escolaId)?.nome || '')}</small></span><span class="rel-dir">${plural(x.aulas, 'aula', 'aulas')}${x.canceladas ? ` · ${x.canceladas} sem aula` : ''}<small>${x.presenca !== null ? `presença ${x.presenca}%` : 'sem chamada'}</small></span></a>`).join('')}</div>`;
+  }
+  const cats = Object.entries(r.cats).sort((a, b) => b[1] - a[1]);
+  if (cats.length) {
+    const max = cats[0][1];
+    html += titulo('O que foi treinado', 'partes de aula') + `<div class="card">${cats.map(([k, n]) => `<div class="hbar"><span class="hb-nome">${selo(k, 'selo-p')}${esc(CATEGORIAS[k]?.nome || k)}</span><span class="hb-barra"><span style="--w:${(n / max) * 100}%;--fc:${CATEGORIAS[k]?.cor}"></span></span><b>${n}</b></div>`).join('')}</div>`;
+  }
+  const grupo = (rot, itens) => (itens.length ? `<div class="rel-grupo"><h4>${rot} <small>${itens.length}</small></h4><div class="st-alunos">${itens.join('')}</div></div>` : '');
+  const bt = (a, sub = '') => `<button class="st-aluno" data-act="editar-aluno" data-id="${a.id}"><b>${esc(a.nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  const blocoAlunos = grupo('Passaram de faixa', r.promovidos.map(({ a, h }) => bt(a, rel.nomeFaixa(h))))
+    + grupo('Entraram', r.novos.map((a) => bt(a, FAIXAS[a.nivel]?.nome)))
+    + grupo('Pararam', r.sairam.map((a) => bt(a)))
+    + grupo('Afastados', r.afastados.map((a) => bt(a)));
+  html += titulo('Alunos') + `<div class="card">${blocoAlunos || '<p class="leve">Ninguém entrou, saiu ou passou de faixa neste mês.</p>'}</div>`;
+  if (r.atencao) {
+    const at = grupo('Sumindo', r.atencao.sumindo.map((a) => bt(a)))
+      + grupo('Com restrição', r.atencao.restricao.map((a) => bt(a, a.restricao.texto)))
+      + grupo('Em reforço (de olho)', r.atencao.deOlho.map((a) => bt(a, a.atencao.map((f) => perguntas.MARCAS[f.cat]?.nome || f.cat).join(', '))));
+    if (at) html += titulo('Atenção agora') + `<div class="card">${at}</div>`;
+  }
+  if (r.ajudas.length) html += titulo('Ajudantes') + `<div class="card rel-lista">${r.ajudas.map(({ x, n }) => `<div class="rel-turma"><span><b>${esc(x.nome)}</b><small>${esc(rel.PAPEIS[x.papel] || '')}</small></span><span class="rel-dir">${plural(n, 'aula', 'aulas')}</span></div>`).join('')}</div>`;
+  html += `<button class="btn btn-acento btn-g rel-copiar" data-act="copiar-relatorio" data-m="${m}">${icon('lista')}<span>Copiar o resumo em texto</span></button>`;
+  return { titulo: 'Relatório do mês', voltar: true, aba: 'mais', html };
+}
+
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  }
+}
+
+// ======================= AJUDANTES =======================
+
+function paginaAjudantes() {
+  const s = store.get();
+  const conta = rel.ajudasNoMes(rel.mesAtual());
+  let html = `<p class="leve">Quem circula entre as turmas para ajudar: quem está se preparando para a faixa preta ou já é faixa preta e quer dar aula. Marque na chamada quem ajudou. Quando a aula tem ajudante, o app não sugere aluno ajudante.</p>
+    <div class="linha-botoes"><button class="btn btn-acento" data-act="editar-ajudante">${icon('add')}<span>Ajudante</span></button></div>`;
+  if (!s.ajudantes.length) return { titulo: 'Ajudantes', voltar: true, aba: 'mais', html: html + vazio('pessoa', 'Nenhum ajudante cadastrado', 'Cadastre quem costuma ajudar nas aulas, com a faixa.') };
+  html += `<div class="lista-alunos stagger">${[...s.ajudantes].sort((a, b) => b.nivel - a.nivel || a.nome.localeCompare(b.nome)).map((x) => `<button class="aluno" data-act="editar-ajudante" data-id="${x.id}">
+    ${faixaSvg(x.nivel, { dan: x.dan })}
+    <span class="aluno-nome"><b>${esc(x.nome)}</b><small>${esc(rel.PAPEIS[x.papel] || '')}${x.obs ? ' · ' + esc(x.obs) : ''}</small></span>
+    <span class="aluno-info"><small class="freq">${conta[x.id] ? plural(conta[x.id], 'aula', 'aulas') + ' no mês' : 'nenhuma aula no mês'}</small></span>
+  </button>`).join('')}</div>`;
+  return { titulo: 'Ajudantes', voltar: true, aba: 'mais', html };
+}
+
+function modalAjudante(x) {
+  const nivel = x?.nivel ?? 10;
+  abrirModal(`<div class="modal-cab">${faixaSvg(nivel, { dan: x?.dan, cls: 'mc-faixa' })}<h3>${x ? esc(x.nome) : 'Novo ajudante'}</h3></div>
+    <form class="form" data-form="ajudante" ${x ? `data-id="${x.id}"` : ''}>
+      <label>Nome<input name="nome" required ${x ? '' : 'autofocus'} value="${esc(x?.nome || '')}"></label>
+      <div class="duas">
+        <label>Faixa<select name="nivel" data-act-change="nivel-aluno">${FAIXAS.map((f) => `<option value="${f.nivel}" ${f.nivel === nivel ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select></label>
+        <label class="campo-dan" ${nivel === 10 ? '' : 'hidden'}>Dan<input type="number" name="dan" min="1" max="${DAN_MAX}" value="${x?.dan || 1}"></label>
+      </div>
+      <label>Situação<select name="papel">${Object.entries(rel.PAPEIS).map(([v, n]) => `<option value="${v}" ${(x?.papel || 'professor') === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Observação <small>opcional</small><input name="obs" placeholder="ex.: só nas terças" value="${esc(x?.obs || '')}"></label>
+      <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
+    </form>
+    ${x ? `<button class="btn btn-perigo btn-g" data-act="excluir-ajudante" data-id="${x.id}">${icon('lixo')}<span>Excluir</span></button>` : ''}`);
 }
 
 // ======================= RECADOS DO ADMINISTRADOR =======================
@@ -1613,6 +1820,13 @@ function modalAluno(a, turmaId) {
           ${[['0', 'Ainda não'], ['1', 'Quase'], ['2', 'Domina']].map(([v, t]) => `<label><input type="radio" name="ck_${k}" value="${v}" ${String(a.check?.[k] ?? '') === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}
         </span></div>`).join('')}
       </fieldset>` : ''}
+      ${a ? `<fieldset class="rest-campos"><legend>Lesão ou restrição <small>opcional</small></legend>
+        <label>O que tem<input name="rest_texto" placeholder="ex.: torceu o tornozelo" value="${esc(a.restricao?.texto || '')}"></label>
+        <small class="rest-rot">O que evitar</small>
+        <div class="chips">${Object.entries(perguntas.RESTRICOES).map(([k, r]) => `<label class="chip-marca dif" style="--cc:#c8372d"><input type="checkbox" name="rest_evitar[]" value="${k}" ${a.restricao?.evitar?.includes(k) ? 'checked' : ''}><span>${esc(r.nome)}</span></label>`).join('')}</div>
+        <label>Até quando <small>opcional</small><input type="date" name="rest_ate" value="${esc(a.restricao?.ate || '')}"></label>
+        <small>Aparece na aula, com o que fazer no lugar. Para tirar, apague o texto e desmarque tudo.</small>
+      </fieldset>` : ''}
       <label>Observações<textarea name="obs" rows="2">${esc(a?.obs || '')}</textarea></label>
       <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar</span></button>
     </form>
@@ -1636,12 +1850,16 @@ function fichaAcompanhamento(a) {
   const res = perguntas.resumoAluno(a);
   const marcas = (obj) => Object.entries(obj).map(([k, n]) => `${esc(perguntas.MARCAS[k]?.nome || k)}${n > 1 ? ` ${n}×` : ''}`).join(', ');
   const ex = proximoExame();
+  const sum = perguntas.sinalSumindo(a);
+  const volta = perguntas.planoDeVolta(a);
   return `<section class="ficha">
     <h4>Acompanhamento</h4>
+    ${sum ? `<p class="alerta-sumindo"><b>${sum.nivel === 'sumiu' ? 'Sumiu' : 'Sumindo'}:</b> ${esc(sum.texto)}.</p>` : ''}
     ${res?.chamadas ? `<p><b>Presença:</b> veio em ${res.veio} de ${res.chamadas} aulas com chamada (${Math.round((res.veio / res.chamadas) * 100)}%)${res.ultima ? `, a última em ${formatarCurto(res.ultima)}` : ''}.</p>` : '<p class="leve">Ainda sem chamada. Quando você fizer a chamada nas aulas, a presença aparece aqui.</p>'}
     ${res && Object.keys(res.dif).length ? `<p><b>Dificuldade</b> (últimos 2 meses): ${marcas(res.dif)}</p>` : ''}
     ${res && Object.keys(res.dst).length ? `<p><b>Destaque</b> (últimos 2 meses): ${marcas(res.dst)}</p>` : ''}
     ${ex && a.naoVaiExame === ex.id ? `<p class="leve">Não vai fazer o ${esc(ex.nome)}.</p>` : ''}
+    ${volta ? `<h4>Plano de volta</h4><p class="leve">${esc(volta.resumo)}</p><ul class="volta-lista">${volta.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
     <h4>De olho</h4>
     ${a.atencao?.length ? `<div class="olho-fichas">${a.atencao.map((f) => `<span class="olho-ficha" style="--cc:${perguntas.MARCAS[f.cat]?.cor}"><b>${esc(perguntas.MARCAS[f.cat]?.nome || f.cat)}</b><small>desde ${formatarCurto(f.desde)}</small><button class="btn-ic" data-act="tirar-atencao" data-id="${a.id}" data-cat="${f.cat}" aria-label="Tirar da lista">${icon('x')}</button></span>`).join('')}</div>` : '<p class="leve">Nada marcado. Se precisa de reforço em alguma coisa, marque abaixo: aparece nas aulas e o cronograma puxa um pouco mais disso.</p>'}
     <div class="chips">${Object.entries(perguntas.MARCAS).filter(([k]) => !a.atencao?.some((f) => f.cat === k)).map(([k, m]) => `<button class="chip-add" style="--cc:${m.cor}" data-act="por-atencao" data-id="${a.id}" data-cat="${k}">+ ${esc(m.nome)}</button>`).join('')}</div>
@@ -1719,7 +1937,7 @@ function modalChamada(t, data) {
         const marcado = (notas[a.id]?.dif?.length || 0) + (notas[a.id]?.dst?.length || 0);
         const afastado = a.status === 'afastado';
         return `<div class="ch-linha">
-          <label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}" ${pres ? (pres.includes(a.id) ? 'checked' : '') : afastado ? '' : 'checked'}><span class="caixa">${icon('check')}</span>${faixaSvg(a.nivel)}<span>${esc(a.nome)}${afastado ? '<small class="tag">afastado</small>' : ''}${a.atencao?.length ? '<small class="tag tag-olho">de olho</small>' : ''}</span></label>
+          <label class="check-aluno"><input type="checkbox" name="p[]" value="${a.id}" ${pres ? (pres.includes(a.id) ? 'checked' : '') : afastado ? '' : 'checked'}><span class="caixa">${icon('check')}</span>${faixaSvg(a.nivel)}<span>${esc(a.nome)}${afastado ? '<small class="tag">afastado</small>' : ''}${a.atencao?.length ? '<small class="tag tag-olho">de olho</small>' : ''}${perguntas.restricaoAtiva(a, data) ? '<small class="tag tag-rest">cuidado</small>' : ''}</span></label>
           <button type="button" class="ch-mais ${marcado ? 'tem' : ''}" data-act="ch-mais" aria-label="Marcar dificuldade ou destaque de ${esc(a.nome)}" aria-expanded="false"><i></i><i></i><i></i></button>
           <div class="ch-marcas" hidden>
             <small>Teve dificuldade em</small><div class="chips">${chips(a, 'dif')}</div>
@@ -1727,6 +1945,7 @@ function modalChamada(t, data) {
           </div>
         </div>`;
       }).join('')}</div>
+      ${camposAjudantes(t, data)}
       <button class="btn btn-acento btn-g">${icon('check')}<span>Salvar chamada</span></button>
     </form>`);
 }
@@ -1857,6 +2076,12 @@ const ACOES = {
     el.setAttribute('aria-pressed', devagar);
     el.querySelector('span').textContent = devagar ? 'Velocidade normal' : 'Ver devagar';
     boneco.velocidade(el.closest('.modal')?.querySelector('.tec-palco'), devagar ? 0.35 : 1);
+  },
+  'tec-lado': (el) => {
+    const outro = el.getAttribute('aria-pressed') !== 'true';
+    el.setAttribute('aria-pressed', outro);
+    el.querySelector('span').textContent = outro ? 'Voltar ao lado de antes' : 'Outro lado';
+    boneco.espelhar(el.closest('.modal')?.querySelector('.tec-palco'), outro);
   },
   'mapa-ck': (el) => {
     store.mudar(() => {
@@ -1991,6 +2216,37 @@ const ACOES = {
     }
     toast(msg);
     if (ir) location.hash = ir;
+  },
+  'editar-ajudante': (el) => modalAjudante(el.dataset.id ? store.get().ajudantes.find((x) => x.id === el.dataset.id) : null),
+  'excluir-ajudante': async (el) => {
+    if (!(await confirmar('Excluir este ajudante? As aulas em que ele ajudou deixam de contar no relatório.', 'Excluir', true))) return;
+    store.mudar((s) => {
+      s.ajudantes = s.ajudantes.filter((x) => x.id !== el.dataset.id);
+      for (const t of s.turmas) for (const [d, ids] of Object.entries(t.ajudantesEm || {})) salvarAjudantesDaAula(t, d, ids.filter((id) => id !== el.dataset.id));
+    });
+    fecharModal();
+  },
+  'aj-marcar': (el) => {
+    if (!store.get().ajudantes.length) {
+      location.hash = '#/ajudantes';
+      return toast('Cadastre primeiro quem costuma ajudar.');
+    }
+    modalAjudantesDaAula(store.turma(el.dataset.turma), el.dataset.data);
+  },
+  'aj-outro': (el) => {
+    store.mudar(() => {
+      const t = store.turma(el.dataset.turma);
+      t.ajudanteDia ||= {};
+      t.ajudanteDia[el.dataset.data] = (t.ajudanteDia[el.dataset.data] || 0) + 1;
+    });
+  },
+  'copiar-relatorio': async (el) => {
+    const ok = await copiarTexto(rel.emTexto(rel.relatorio(el.dataset.m)));
+    toast(ok ? 'Resumo copiado. É só colar onde quiser.' : 'Não consegui copiar neste aparelho.');
+  },
+  'sumindo-ok': (el) => {
+    const { msg } = perguntas.responder(`sumindo:${el.dataset.id}`, 'visto');
+    toast(msg);
   },
   'tirar-atencao': (el) => {
     store.mudar(() => {
@@ -2277,6 +2533,28 @@ const FORMS = {
     toast(f.dataset.id ? 'Turma salva. Cronograma atualizado.' : 'Turma criada! Agora adicione os alunos.');
     location.hash = `#/turma/${id}?aba=${f.dataset.id ? 'cronograma' : 'alunos'}`;
   },
+  ajudante: (f, d) => {
+    const nivel = Number(d.nivel);
+    store.mudar((s) => {
+      let x = f.dataset.id ? s.ajudantes.find((y) => y.id === f.dataset.id) : null;
+      if (!x) {
+        x = { id: store.uid(), criadoEm: hoje() };
+        s.ajudantes.push(x);
+      }
+      x.nome = d.nome.trim();
+      x.nivel = nivel;
+      x.dan = nivel === 10 ? Math.max(1, Math.min(DAN_MAX, Number(d.dan) || 1)) : undefined;
+      x.papel = d.papel || 'outro';
+      x.obs = (d.obs || '').trim();
+    });
+    fecharModal();
+    toast('Ajudante salvo');
+  },
+  'aj-aula': (f, d) => {
+    store.mudar(() => salvarAjudantesDaAula(store.turma(f.dataset.turma), f.dataset.data, d.aj));
+    fecharModal();
+    toast(d.aj?.length ? 'Ajudantes marcados nesta aula.' : 'Aula sem ajudante.');
+  },
   aluno: (f, d) => {
     const nivel = Number(d.nivel);
     store.mudar((s) => {
@@ -2299,6 +2577,12 @@ const FORMS = {
         a.statusDesde = hoje();
       }
       if (!trocouFaixa) for (const [k, v] of Object.entries(d)) if (k.startsWith('ck_')) a.check[k.slice(3)] = Number(v);
+      if (f.querySelector('[name=rest_texto]')) {
+        const texto = (d.rest_texto || '').trim();
+        const evitar = d.rest_evitar || [];
+        if (texto || evitar.length) a.restricao = { texto, evitar, ate: d.rest_ate || '', desde: a.restricao?.desde || hoje() };
+        else delete a.restricao;
+      }
     });
     fecharModal();
     toast('Aluno salvo');
@@ -2356,6 +2640,7 @@ const FORMS = {
         if (m) (notas[m[2]] ||= {})[m[1]] = v;
       }
       reg.notas = notas;
+      if (store.get().ajudantes.length) salvarAjudantesDaAula(t, f.dataset.data, d.aj);
       for (const id of presentes) {
         const a = store.aluno(id);
         if (a?.status === 'afastado') {
@@ -2365,10 +2650,14 @@ const FORMS = {
         }
       }
     });
+    for (const id of presentes) {
+      const a = store.aluno(id);
+      if (a && !voltaram.includes(a.nome) && perguntas.planoDeVolta(a, f.dataset.data)) voltaram.push(a.nome);
+    }
     const lista = perguntas.perguntasDaTurma(t).slice(0, 3);
     if (lista.length) modalPerguntas(lista, `Chamada salva. ${lista.length === 1 ? 'Uma pergunta' : 'Umas perguntas'} sobre a turma:`);
     else fecharModal();
-    toast(voltaram.length ? `De volta aos treinos: ${voltaram.join(', ')}!` : `Chamada salva: ${plural(presentes.length, 'presente', 'presentes')}`);
+    toast(voltaram.length ? `De volta aos treinos: ${voltaram.join(', ')}! O plano de volta está na aula.` : `Chamada salva: ${plural(presentes.length, 'presente', 'presentes')}`);
   },
   avaliar: (f, d) => {
     store.mudar(() => {
